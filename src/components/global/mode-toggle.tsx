@@ -1,36 +1,65 @@
 'use client';
 import { useTheme } from 'next-themes';
-import React from 'react';
-import { Button } from '../ui/button';
+import React, { useEffect, useState } from 'react';
+import { Button, type ButtonProps } from '../ui/button';
 import { Moon, Sun } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-const ModeToggle = () => {
-  const { setTheme, theme } = useTheme();
+interface ModeToggleProps {
+  className?: string;
+  showLabel?: boolean;
+  variant?: ButtonProps['variant'];
+  size?: ButtonProps['size'];
+}
+
+const ModeToggle: React.FC<ModeToggleProps> = ({
+  className,
+  showLabel = false,
+  variant = 'ghost',
+  size = 'icon',
+}) => {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark = mounted ? resolvedTheme === 'dark' : true;
+  const nextTheme = isDark ? 'light' : 'dark';
+
   return (
     <Button
-      variant={'outline'}
-      size="icon"
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      type="button"
+      variant={variant}
+      size={showLabel ? 'sm' : size}
+      className={cn(
+        'gap-2 text-muted-foreground hover:text-foreground',
+        className
+      )}
+      aria-label={`Switch to ${nextTheme} theme`}
+      title={`Switch to ${nextTheme} theme`}
+      onClick={() => setTheme(nextTheme)}
     >
-      <Sun
-        className="h-[1.2rem] 
-      w-[1.2rem]
-       rotate-0 
-       scale-100 
-       transition-all 
-       dark:-rotate-90 
-       dark:scale-0"
-      />
-      <Moon
-        className="absolute
-       h-[1.2rem] 
-       w-[1.2rem] 
-       rotate-90 
-       scale-0 
-       transition-all
-       dark:rotate-0 
-       dark:scale-100"
-      />
+      <span className="relative flex h-[1.2rem] w-[1.2rem] items-center justify-center">
+        <Sun
+          className={cn(
+            'h-[1.2rem] w-[1.2rem] transition-all',
+            isDark ? '-rotate-90 scale-0' : 'rotate-0 scale-100'
+          )}
+        />
+        <Moon
+          className={cn(
+            'absolute h-[1.2rem] w-[1.2rem] transition-all',
+            isDark ? 'rotate-0 scale-100' : 'rotate-90 scale-0'
+          )}
+        />
+      </span>
+      {showLabel && (
+        <span className="text-sm font-normal">
+          {isDark ? 'Dark mode' : 'Light mode'}
+        </span>
+      )}
     </Button>
   );
 };

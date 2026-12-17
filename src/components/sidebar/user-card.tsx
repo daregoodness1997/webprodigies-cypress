@@ -4,7 +4,6 @@ import { cookies } from 'next/headers';
 import db from '@/lib/supabase/db';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import CypressProfileIcon from '../icons/cypressProfileIcon';
-import ModeToggle from '../global/mode-toggle';
 import { LogOut } from 'lucide-react';
 import LogoutButton from '../global/logout-button';
 
@@ -39,6 +38,10 @@ const UserCard: React.FC = async () => {
       items-center 
       px-4 
       py-2 
+      border
+      border-border
+      bg-card
+      dark:border-transparent
       dark:bg-Neutrals/neutrals-12
       rounded-3xl
   "
@@ -66,7 +69,6 @@ const UserCard: React.FC = async () => {
         <LogoutButton>
           <LogOut />
         </LogoutButton>
-        <ModeToggle />
       </div>
     </article>
   );

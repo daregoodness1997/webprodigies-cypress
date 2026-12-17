@@ -3,6 +3,7 @@ import { Menu } from 'lucide-react';
 import React, { useState } from 'react';
 import CypressPageIcon from '../icons/cypressPageIcon';
 import clsx from 'clsx';
+import ModeToggle from '../global/mode-toggle';
 
 interface MobileSidebarProps {
   children: React.ReactNode;
@@ -27,7 +28,9 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ children }) => {
     <>
       {selectedNav === 'sidebar' && <>{children}</>}
       <nav
-        className="bg-black/10
+        className="bg-background/90
+      border-t
+      border-border
       backdrop-blur-lg
       sm:hidden 
       fixed 
@@ -65,6 +68,15 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ children }) => {
               </small>
             </li>
           ))}
+          <li
+            className="flex
+              items-center
+              flex-col
+              justify-center"
+          >
+            <ModeToggle className="h-8 w-8" />
+            <small className="text-muted-foreground">Theme</small>
+          </li>
         </ul>
       </nav>
     </>

@@ -23,8 +23,8 @@ const Layout: React.FC<LayoutProps> = ({ children, params }) => {
         />
       </MobileSidebar>
       <div
-        className="dark:boder-Neutrals-12/70
-        border-l-[1px]
+        className="border-l-[1px]
+        border-border
         w-full
         relative
         overflow-scroll

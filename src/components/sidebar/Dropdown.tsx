@@ -348,7 +348,7 @@ const Dropdown: React.FC<DropdownProps> = ({
               <Trash
                 onClick={moveToTrash}
                 size={15}
-                className="hover:dark:text-white dark:text-Neutrals/neutrals-7 transition-colors"
+                className="hover:text-foreground dark:text-Neutrals/neutrals-7 transition-colors"
               />
             </TooltipComponent>
             {listType === 'folder' && !isEditing && (
@@ -356,7 +356,7 @@ const Dropdown: React.FC<DropdownProps> = ({
                 <PlusIcon
                   onClick={addNewFile}
                   size={15}
-                  className="hover:dark:text-white dark:text-Neutrals/neutrals-7 transition-colors"
+                  className="hover:text-foreground dark:text-Neutrals/neutrals-7 transition-colors"
                 />
               </TooltipComponent>
             )}

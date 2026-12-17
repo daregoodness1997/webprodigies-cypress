@@ -71,15 +71,16 @@ const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
           absolute
           w-full
           rounded-md
-          shadow-md
+          shadow-lg
           z-50
           h-[190px]
-          bg-black/10
+          bg-popover/95
+          text-popover-foreground
           backdrop-blur-lg
           group
           overflow-scroll
-          border-[1px]
-          border-muted
+          border
+          border-border
       "
         >
           <div className="rounded-md flex flex-col">
@@ -140,9 +141,9 @@ const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
               w-full"
               >
                 <article
-                  className="text-slate-500 
+                  className="text-primary 
                 rounded-full
-                 bg-slate-800 
+                 bg-primary/10 
                  w-4 
                  h-4 
                  flex 

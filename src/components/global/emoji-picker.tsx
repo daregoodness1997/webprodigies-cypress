@@ -1,7 +1,9 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import { useTheme } from 'next-themes';
 import React from 'react';
+import { Theme } from 'emoji-picker-react';
 
 import {
   Popover,
@@ -16,6 +18,7 @@ interface EmojiPickerProps {
 
 const EmojiPicker: React.FC<EmojiPickerProps> = ({ children, getValue }) => {
   const route = useRouter();
+  const { resolvedTheme } = useTheme();
   const Picker = dynamic(() => import('emoji-picker-react'));
   const onClick = (selectedEmoji: any) => {
     if (getValue) getValue(selectedEmoji.emoji);
@@ -29,7 +32,10 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ children, getValue }) => {
           border-none
         "
         >
-          <Picker onEmojiClick={onClick} />
+          <Picker
+            onEmojiClick={onClick}
+            theme={resolvedTheme === 'dark' ? Theme.DARK : Theme.LIGHT}
+          />
         </PopoverContent>
       </Popover>
     </div>

@@ -24,12 +24,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={twMerge('bg-background', inter.className)}>
+    <html lang="en" suppressHydrationWarning>
+      <body className={twMerge('bg-background text-foreground', inter.className)}>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
           enableSystem
+          disableTransitionOnChange
         >
           <AppStateProvider>
             <SupabaseUserProvider>

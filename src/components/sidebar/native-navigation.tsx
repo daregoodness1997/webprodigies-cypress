@@ -6,6 +6,7 @@ import CypressSettingsIcon from '../icons/cypressSettingsIcon';
 import CypressTrashIcon from '../icons/cypressTrashIcon';
 import Settings from '../settings/settings';
 import Trash from '../trash/trash';
+import ModeToggle from '../global/mode-toggle';
 
 interface NativeNavigationProps {
   myWorkspaceId: string;
@@ -24,6 +25,7 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
             className="group/native
             flex
             text-Neutrals/neutrals-7
+            hover:text-foreground
             transition-all
             gap-2
           "
@@ -39,6 +41,7 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
             className="group/native
             flex
             text-Neutrals/neutrals-7
+            hover:text-foreground
             transition-all
             gap-2
             cursor-pointer
@@ -54,6 +57,7 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
             className="group/native
             flex
             text-Neutrals/neutrals-7
+            hover:text-foreground
             transition-all
             gap-2
           "
@@ -62,6 +66,13 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
             <span>Trash</span>
           </li>
         </Trash>
+
+        <li>
+          <ModeToggle
+            showLabel
+            className="h-auto w-full justify-start px-0 font-normal"
+          />
+        </li>
       </ul>
     </nav>
   );

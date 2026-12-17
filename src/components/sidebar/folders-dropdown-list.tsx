@@ -98,11 +98,11 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
         justify-between 
         items-center 
         pr-4 
-        text-Neutrals/neutrals-8
+        text-muted-foreground
   "
       >
         <span
-          className="text-Neutrals-8 
+          className="
         font-bold 
         text-xs"
         >
@@ -115,7 +115,7 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
             className="group-hover/title:inline-block
             hidden 
             cursor-pointer
-            hover:dark:text-white
+            hover:text-foreground
           "
           />
         </TooltipComponent>
