@@ -27,11 +27,9 @@ import { z } from 'zod';
 
 interface DashboardSetupProps {
   user: AuthUser;
-  subscription: Subscription | null;
 }
 
 const DashboardSetup: React.FC<DashboardSetupProps> = ({
-  subscription,
   user,
 }) => {
   const { toast } = useToast();
@@ -182,7 +180,6 @@ const DashboardSetup: React.FC<DashboardSetupProps> = ({
                 type="file"
                 accept="image/*"
                 placeholder="Workspace Name"
-                // disabled={isLoading || subscription?.status !== 'active'}
                 {...register('logo', {
                   required: false,
                 })}
@@ -190,16 +187,6 @@ const DashboardSetup: React.FC<DashboardSetupProps> = ({
               <small className="text-red-600">
                 {errors?.logo?.message?.toString()}
               </small>
-              {subscription?.status !== 'active' && (
-                <small
-                  className="
-                  text-muted-foreground
-                  block
-              "
-                >
-                  To customize your workspace, you need to be on a Pro Plan
-                </small>
-              )}
             </div>
             <div className="self-end">
               <Button
