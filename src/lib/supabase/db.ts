@@ -11,23 +11,32 @@ let client: ReturnType<typeof postgres> | undefined;
 let database: Database | undefined;
 
 const getDatabaseUrl = () => {
-  const databaseUrl = process.env.DATABASE_URL;
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ];
 
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is not set');
-  }
+  for (const databaseUrl of candidates) {
+    if (!databaseUrl) continue;
 
-  try {
-    const url = new URL(databaseUrl);
+    try {
+      const url = new URL(databaseUrl);
 
-    if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
-      throw new Error('Invalid protocol');
+      if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+        continue;
+      }
+
+      return databaseUrl;
+    } catch {
+      // Skip malformed values (for example an old misconfigured DATABASE_URL).
     }
-  } catch {
-    throw new Error('DATABASE_URL must be a valid PostgreSQL connection string');
   }
 
-  return databaseUrl;
+  throw new Error(
+    'A valid PostgreSQL connection string is required. Set DATABASE_URL or POSTGRES_URL.'
+  );
 };
 
 const getDatabase = (): Database => {
