@@ -23,6 +23,8 @@ import {
   getWorkspaceFiles,
 } from '@/lib/supabase/queries';
 import { getWorkspaceUploads } from '@/lib/supabase/uploads';
+import { getDayThemes } from '@/lib/supabase/day-themes';
+import TodayThemeBadge from '@/components/calendar/today-theme-badge';
 import { File, Folder, FolderUpload } from '@/lib/supabase/supabase.types';
 import {
   formatBytes,
@@ -47,13 +49,19 @@ const uploadKindIcon = (kind: UploadKind) => {
 };
 
 const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
-  const [workspaceResult, foldersResult, filesResult, uploadsResult] =
-    await Promise.all([
-      getWorkspaceDetails(params.workspaceId),
-      getFolders(params.workspaceId),
-      getWorkspaceFiles(params.workspaceId),
-      getWorkspaceUploads(params.workspaceId),
-    ]);
+  const [
+    workspaceResult,
+    foldersResult,
+    filesResult,
+    uploadsResult,
+    themesResult,
+  ] = await Promise.all([
+    getWorkspaceDetails(params.workspaceId),
+    getFolders(params.workspaceId),
+    getWorkspaceFiles(params.workspaceId),
+    getWorkspaceUploads(params.workspaceId),
+    getDayThemes(params.workspaceId),
+  ]);
 
   const workspace = workspaceResult.data?.[0];
   if (!workspace) redirect('/dashboard');
@@ -149,6 +157,11 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
           </Link>
         </div>
       </header>
+
+      <TodayThemeBadge
+        workspaceId={params.workspaceId}
+        themes={themesResult.data?.themes || []}
+      />
 
       {isEmpty ? (
         <div className="mt-7 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-muted/50 px-4 py-14 text-center">
