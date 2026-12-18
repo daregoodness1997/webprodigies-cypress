@@ -25,6 +25,18 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
   const { state, dispatch, folderId } = useAppState();
   const { toast } = useToast();
   const [folders, setFolders] = useState(workspaceFolders);
+  const [openFolders, setOpenFolders] = useState<string[]>(
+    folderId ? [folderId] : []
+  );
+
+  const openFolder = (id: string) => {
+    setOpenFolders((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  useEffect(() => {
+    if (folderId) openFolder(folderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folderId]);
 
   //effec set nitial satte server app state
   useEffect(() => {
@@ -69,6 +81,7 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
       type: 'ADD_FOLDER',
       payload: { workspaceId, folder: { ...newFolder, files: [] } },
     });
+    openFolder(newFolder.id);
     const { data, error } = await createFolder(newFolder);
     if (error) {
       toast({
@@ -101,7 +114,8 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
       </div>
       <Accordion
         type="multiple"
-        defaultValue={[folderId || '']}
+        value={openFolders}
+        onValueChange={setOpenFolders}
         className="space-y-0.5 pb-4"
       >
         {folders
@@ -113,6 +127,7 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
               listType="folder"
               id={folder.id}
               iconId={folder.iconId}
+              onRequestOpenFolder={openFolder}
             />
           ))}
       </Accordion>

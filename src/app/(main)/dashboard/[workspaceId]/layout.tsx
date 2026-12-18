@@ -4,6 +4,7 @@ import WorkspaceAssistant from '@/components/layout/workspace-assistant';
 import {
   getCollaborators,
   getFolders,
+  getWorkspaceDetails,
   getWorkspaceFiles,
 } from '@/lib/supabase/queries';
 import React from 'react';
@@ -14,13 +15,18 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = async ({ children, params }) => {
-  const [foldersResult, filesResult, collaboratorsResult] =
+  const [workspaceResult, foldersResult, filesResult, collaboratorsResult] =
     await Promise.allSettled([
+      getWorkspaceDetails(params.workspaceId),
       getFolders(params.workspaceId),
       getWorkspaceFiles(params.workspaceId),
       getCollaborators(params.workspaceId),
     ]);
 
+  const workspaceDetails =
+    workspaceResult.status === 'fulfilled'
+      ? workspaceResult.value.data?.[0]
+      : undefined;
   const folders =
     foldersResult.status === 'fulfilled' ? foldersResult.value.data || [] : [];
   const files =
@@ -42,6 +48,7 @@ const Layout: React.FC<LayoutProps> = async ({ children, params }) => {
         </section>
         <WorkspaceAssistant
           workspaceId={params.workspaceId}
+          workspaceDetails={workspaceDetails}
           folders={folders}
           files={files}
           collaborators={collaborators}

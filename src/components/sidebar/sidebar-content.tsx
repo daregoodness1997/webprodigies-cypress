@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { FolderOpen, PanelLeft } from 'lucide-react';
-import CypressDiamondIcon from '../icons/cypressDiamongIcon';
+import LumenOneMark from '../brand/lumen-logo';
 import WorkspaceDropdown from './workspace-dropdown';
 import NativeNavigation from './native-navigation';
 import FoldersDropdownList from './folders-dropdown-list';
@@ -66,14 +66,14 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
           <Link
             href={`/dashboard/${workspaceId}`}
             className="flex items-center gap-2.5 overflow-hidden"
-            title="cypress."
+            title="LumenOne"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand shadow-sm [&_svg_path]:fill-white">
-              <CypressDiamondIcon className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm">
+              <LumenOneMark className="h-4 w-4" />
             </span>
             {!collapsed && (
               <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-ink">
-                cypress.
+                LumenOne
               </span>
             )}
           </Link>

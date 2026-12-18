@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-import QuillEditor from '@/components/quill-editor/quill-editor';
+import BlockNoteEditor from '@/components/blocknote-editor/blocknote-editor';
 import { getWorkspaceDetails } from '@/lib/supabase/queries';
 import { redirect } from 'next/navigation';
 import React from 'react';
@@ -10,7 +10,7 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
   if (error || !data.length) redirect('/dashboard');
   return (
     <div className="relative">
-      <QuillEditor
+      <BlockNoteEditor
         dirType="workspace"
         fileId={params.workspaceId}
         dirDetails={data[0] || {}}

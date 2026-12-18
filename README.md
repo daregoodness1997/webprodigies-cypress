@@ -1,40 +1,36 @@
-# Build a SaaS App with Realtime cursors, Nextjs 13, Stripe, Drizzle ORM, Tailwind, Supabase, Sockets
+# LumenOne
 
-![Application Logo](https://raw.githubusercontent.com/webprodigies/webprodigies-cypress/main/public/cover.png)
+LumenOne is a shared workspace for notes, files, and collaboration. It keeps existing
+workspaces, folders, files, authentication, settings, trash, real-time collaboration,
+and Supabase data intact.
 
+![LumenOne](./public/lumenone-logo.svg)
 
-| 🟢 Full Video | 🔴 Demo |
-|------------|------|
-| [Full Video](https://youtu.be/A3l6YYkXzzg) | [Demo](https://insta.openinapp.co/v3tbe) |
+## Features
 
-## Get all the help you need
-Join the Community for FREE if you want to learn how to make money this year with websites! Share all bugs and solutions in the discord. Would love to collaborate and get to know talented developers like yourself. 
-[Discord](https://discord.gg/GG4wJkxh)
+- ✍️ BlockNote block-based document editor with inline title editing
+- ☁️ Supabase-backed document saving and Supabase Storage file uploads
+- 🔎 Workspace-only Research Assistant that searches your real notes and files
+- 📁 Folders and files that auto-open when newly created
+- 🟢 Real-time collaboration, live block sync, and presence avatars
+- 🗑️ Move to trash and restore
+- 🌙 Light and dark themes (light by default)
+- 😜 Custom emoji picker and workspace/file banners
+- 🔐 Supabase authentication and row-level security
+- 📱 Responsive design with sidebar, top bar, and contextual assistant panel
 
+## Environment variables
 
-### Features in this application.
+Copy `.env.example` to `.env.local` and fill in your Supabase and database values.
+`NEXT_PUBLIC_SUPABASE_ATTACHMENTS_BUCKET` is optional and defaults to the
+`file-attachments` bucket (with a fallback to the existing `file-banners` bucket).
 
-- 🤯 Real-time cursors
-- 📝 Real-time text selection
-- ⏱️ Real-time database and collaboration
-- 🟢 Real-time presence
-- 🗑️ Move to trash functionality
-- 😜 Custom emoji picker
-- 🌙 Light mode dark mode
-- 🚨 Next.js 13 app router
-- 🗺️ Creating free plan restrictions
-- 💰 Take monthly payments
-- 📧 Custom email 2FA invitation
-- ⚡️ Supabase Row level policy
-- 👨‍👨‍👧‍👦 Real-time Collaboration
-- 👾 Deployment
-- 🤑 Custom Rich text editor
-- 📚 Update profile settings
-- 📍 Manage payments in a portal
-- 🔐 Custom Authentication
-- ✳️ Websockets
-- 📣 Optimistic UI
-- 📱 Responsive design
+Apply `migrations/storage_file_attachments.sql` in the Supabase SQL editor to create
+the attachments bucket and policies if it does not already exist.
 
-### Link to the thread with the issue we saw in layout.tsx
-[DynamicServerError: Dynamic server usage: cookies](https://github.com/vercel/next.js/issues/49373) 
+## Development
+
+```bash
+npm install
+npm run dev
+```

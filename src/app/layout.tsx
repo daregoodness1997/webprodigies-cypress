@@ -14,9 +14,9 @@ import { SocketProvider } from '@/lib/providers/socket-provider';
 const inter = DM_Sans({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'cypress. — Your workspace',
+  title: 'LumenOne — Your workspace',
   description:
-    'An all-in-one collaboration and productivity workspace to capture, organize, and share ideas.',
+    'LumenOne is a shared workspace for notes, files, and collaboration.',
 };
 
 export default function RootLayout({

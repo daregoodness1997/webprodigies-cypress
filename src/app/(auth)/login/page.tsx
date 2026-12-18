@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Loader from '@/components/global/Loader';
 import { actionLoginUser } from '@/lib/server-actions/auth-actions';
-import CypressDiamondIcon from '@/components/icons/cypressDiamongIcon';
+import LumenOneMark from '@/components/brand/lumen-logo';
 
 const LoginPage = () => {
   const router = useRouter();
@@ -56,15 +56,15 @@ const LoginPage = () => {
           href="/"
           className="flex w-full items-center gap-2.5"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand shadow-sm [&_svg_path]:fill-white">
-            <CypressDiamondIcon className="h-5 w-5" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
+            <LumenOneMark className="h-5 w-5" />
           </span>
           <span className="text-2xl font-bold tracking-tight text-ink">
-            cypress.
+            LumenOne
           </span>
         </Link>
         <FormDescription className="text-[13px] leading-relaxed text-muted-foreground">
-          An all-in-One Collaboration and Productivity Platform
+          One connected workspace for your notes, files, and team.
         </FormDescription>
         <FormField
           disabled={isLoading}

@@ -25,6 +25,7 @@ interface DropdownProps {
   iconId: string;
   children?: React.ReactNode;
   disabled?: boolean;
+  onRequestOpenFolder?: (folderId: string) => void;
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
@@ -34,6 +35,7 @@ const Dropdown: React.FC<DropdownProps> = ({
   iconId,
   children,
   disabled,
+  onRequestOpenFolder,
   ...props
 }) => {
   const supabase = createClientComponentClient();
@@ -282,6 +284,7 @@ const Dropdown: React.FC<DropdownProps> = ({
       type: 'ADD_FILE',
       payload: { file: newFile, folderId: id, workspaceId },
     });
+    onRequestOpenFolder?.(id);
     const { data, error } = await createFile(newFile);
     if (error) {
       toast({
@@ -296,6 +299,14 @@ const Dropdown: React.FC<DropdownProps> = ({
       });
     }
   };
+
+  const folderFiles =
+    listType === 'folder'
+      ? state.workspaces
+          .find((workspace) => workspace.id === workspaceId)
+          ?.folders.find((folder) => folder.id === id)
+          ?.files.filter((file) => !file.inTrash) || []
+      : [];
 
   return (
     <AccordionItem
@@ -354,24 +365,28 @@ const Dropdown: React.FC<DropdownProps> = ({
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="pb-1 pt-0">
-        {state.workspaces
-          .find((workspace) => workspace.id === workspaceId)
-          ?.folders.find((folder) => folder.id === id)
-          ?.files.filter((file) => !file.inTrash)
-          .map((file) => {
-            const customFileId = `${id}folder${file.id}`;
-            return (
-              <Dropdown
-                key={file.id}
-                title={file.title}
-                listType="file"
-                id={customFileId}
-                iconId={file.iconId}
-              />
-            );
-          })}
-      </AccordionContent>
+      {isFolder && (
+        <AccordionContent className="pb-1 pt-0">
+          {folderFiles.length > 0 ? (
+            folderFiles.map((file) => {
+              const customFileId = `${id}folder${file.id}`;
+              return (
+                <Dropdown
+                  key={file.id}
+                  title={file.title}
+                  listType="file"
+                  id={customFileId}
+                  iconId={file.iconId}
+                />
+              );
+            })
+          ) : (
+            <p className="ml-5 rounded-lg px-1.5 py-1 text-[11.5px] leading-snug text-muted-foreground/70">
+              No files yet. Hover this folder and press + to add one.
+            </p>
+          )}
+        </AccordionContent>
+      )}
     </AccordionItem>
   );
 };

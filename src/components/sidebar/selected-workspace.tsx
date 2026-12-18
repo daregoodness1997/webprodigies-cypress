@@ -17,7 +17,7 @@ const SelectedWorkspace: React.FC<SelectedWorkspaceProps> = ({
   compact = false,
 }) => {
   const supabase = createClientComponentClient();
-  const [workspaceLogo, setWorkspaceLogo] = useState('/cypresslogo.svg');
+  const [workspaceLogo, setWorkspaceLogo] = useState('/lumenone-logo.svg');
   useEffect(() => {
     if (workspace.logo) {
       const path = supabase.storage

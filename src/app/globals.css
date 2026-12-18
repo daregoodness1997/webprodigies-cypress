@@ -117,114 +117,71 @@ html.dark {
   }
 }
 
-/* Decorative marquee used by a few legacy surfaces. */
-.animate-slide {
-  animation: 15s slide linear infinite;
+/* BlockNote editor tuned to the LumenOne design system. */
+.lumen-editor-shell .lumen-blocknote.bn-container {
+  --bn-colors-editor-text: hsl(var(--ink));
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-text: hsl(var(--ink));
+  --bn-colors-menu-background: hsl(var(--surface));
+  --bn-colors-tooltip-text: hsl(var(--ink));
+  --bn-colors-tooltip-background: hsl(var(--surface));
+  --bn-colors-hovered-text: hsl(var(--ink));
+  --bn-colors-hovered-background: hsl(var(--ink) / 0.05);
+  --bn-colors-selected-text: hsl(var(--surface));
+  --bn-colors-selected-background: hsl(var(--ink));
+  --bn-colors-disabled-text: hsl(var(--muted-foreground) / 0.55);
+  --bn-colors-disabled-background: hsl(var(--surface-muted));
+  --bn-colors-shadow: hsl(var(--line) / 0.75);
+  --bn-colors-border: hsl(var(--line));
+  --bn-colors-side-menu: hsl(var(--muted-foreground) / 0.55);
+  --bn-font-family: inherit;
+  --bn-border-radius: 0.75rem;
+  background: transparent;
 }
 
-@keyframes slide {
-  from {
-    transform: translateX(0);
+.lumen-editor-shell .bn-editor {
+  min-height: 55vh;
+  padding: 2rem 2.25rem 3rem;
+  background: transparent;
+  border-radius: 0;
+  color: hsl(var(--ink));
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.lumen-editor-shell .bn-editor:focus,
+.lumen-editor-shell .bn-editor:focus-visible {
+  outline: none;
+}
+
+.lumen-editor-shell .bn-block-content {
+  padding: 3px 0;
+}
+
+.lumen-editor-shell .bn-inline-content code {
+  border-radius: 0.35rem;
+  background: hsl(var(--ink) / 0.07);
+  padding: 0.1rem 0.3rem;
+  font-size: 0.9em;
+}
+
+.lumen-editor-shell .bn-side-menu,
+.lumen-editor-shell .bn-suggestion-menu,
+.lumen-editor-shell .bn-formatting-toolbar,
+.lumen-editor-shell .bn-link-toolbar,
+.lumen-editor-shell .bn-file-panel {
+  font-family: inherit;
+}
+
+.lumen-editor-shell .bn-container [data-content-type='codeBlock'] {
+  background: hsl(var(--ink));
+  color: hsl(var(--surface));
+}
+
+@media (max-width: 640px) {
+  .lumen-editor-shell .bn-editor {
+    padding: 1.25rem 1.15rem 2.25rem;
+    font-size: 15px;
   }
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-/* Editor.js popover overrides retained for the block editor integration. */
-.ce-popover-item:hover {
-  @apply bg-muted/40 transition-all !important;
-}
-
-.ce-popover--opened {
-  @apply bg-card outline-none border-border text-ink;
-}
-
-.ce-popover-item__icon {
-  @apply bg-background font-medium shadow-none border border-line !important;
-}
-
-.ce-popover-item__title {
-  @apply text-ink font-normal;
-}
-
-.cdx-search-field {
-  @apply bg-surface;
-}
-
-.ce-toolbar__content,
-.ce-block__content {
-  max-width: 750px;
-}
-
-.editorFocus {
-  @apply border-none outline-none;
-}
-
-/* Quill snow theme tuned to the light/design surfaces. */
-.ql-toolbar::-webkit-scrollbar {
-  display: none;
-}
-
-.ql-toolbar {
-  @apply sticky left-0 right-0 top-0 z-40 flex flex-wrap items-center justify-center gap-0.5 rounded-t-2xl border-b border-line/70 bg-surface/95 px-2 py-1.5 backdrop-blur-md;
-}
-
-.ql-container.ql-snow {
-  border: none;
-}
-
-.ql-toolbar.ql-snow {
-  border: none;
-  border-bottom: 1px solid hsl(var(--line) / 0.7);
-}
-
-.ql-formats {
-  @apply flex flex-shrink-0;
-}
-
-.ql-container {
-  @apply !border-none;
-}
-
-.ql-editor > p,
-ol,
-ul {
-  @apply text-ink;
-}
-
-.ql-snow .ql-stroke {
-  stroke: hsl(var(--muted-foreground));
-}
-
-.ql-snow .ql-fill,
-.ql-snow .ql-picker-label::before {
-  fill: hsl(var(--muted-foreground));
-}
-
-.ql-snow .ql-picker-options {
-  @apply border border-line bg-surface;
-}
-
-.ql-snow .ql-picker-label {
-  @apply text-muted-foreground;
-}
-
-.ql-snow .ql-toolbar button:hover .ql-stroke,
-.ql-snow.ql-toolbar button:hover .ql-stroke,
-.ql-snow .ql-toolbar button.ql-active .ql-stroke,
-.ql-snow.ql-toolbar button.ql-active .ql-stroke {
-  stroke: hsl(var(--brand));
-}
-
-.ql-snow .ql-toolbar button:hover .ql-fill,
-.ql-snow.ql-toolbar button:hover .ql-fill,
-.ql-snow .ql-toolbar button.ql-active .ql-fill,
-.ql-snow.ql-toolbar button.ql-active .ql-fill {
-  fill: hsl(var(--brand));
-}
-
-.ql-snow .ql-picker.ql-expanded .ql-picker-label,
-.ql-snow .ql-picker.ql-expanded .ql-picker-options {
-  border-color: hsl(var(--line));
 }

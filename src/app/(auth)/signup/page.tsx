@@ -22,7 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { MailCheck } from 'lucide-react';
 import { FormSchema } from '@/lib/types';
 import { actionSignUpUser } from '@/lib/server-actions/auth-actions';
-import CypressDiamondIcon from '@/components/icons/cypressDiamongIcon';
+import LumenOneMark from '@/components/brand/lumen-logo';
 
 const SignUpFormSchema = z
   .object({
@@ -91,15 +91,15 @@ const Signup = () => {
           href="/"
           className="flex w-full items-center gap-2.5"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand shadow-sm [&_svg_path]:fill-white">
-            <CypressDiamondIcon className="h-5 w-5" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
+            <LumenOneMark className="h-5 w-5" />
           </span>
           <span className="text-2xl font-bold tracking-tight text-ink">
-            cypress.
+            LumenOne
           </span>
         </Link>
         <FormDescription className="text-[13px] leading-relaxed text-muted-foreground">
-          An all-in-One Collaboration and Productivity Platform
+          One connected workspace for your notes, files, and team.
         </FormDescription>
         {!confirmation && !codeExchangeError && (
           <>

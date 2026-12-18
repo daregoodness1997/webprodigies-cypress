@@ -132,6 +132,7 @@ const appReducer = (
       return {
         ...state,
         workspaces: state.workspaces.map((workspace) => {
+          if (workspace.id !== action.payload.workspaceId) return workspace;
           return {
             ...workspace,
             folders: [...workspace.folders, action.payload.folder].sort(
@@ -228,7 +229,7 @@ const appReducer = (
           if (workspace.id === action.payload.workspaceId) {
             return {
               ...workspace,
-              folder: workspace.folders.map((folder) => {
+              folders: workspace.folders.map((folder) => {
                 if (folder.id === action.payload.folderId) {
                   return {
                     ...folder,
