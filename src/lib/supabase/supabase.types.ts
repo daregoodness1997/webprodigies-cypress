@@ -2,6 +2,7 @@ import { InferSelectModel } from 'drizzle-orm';
 import {
   checklistItems,
   customers,
+  dayThemes,
   folderUploads,
   folders,
   goals,
@@ -430,6 +431,8 @@ export type FolderUpload = InferSelectModel<typeof folderUploads>;
 export type Goal = InferSelectModel<typeof goals>;
 export type GoalPeriod = 'daily' | 'weekly' | 'monthly';
 export type ChecklistItem = InferSelectModel<typeof checklistItems>;
+export type DayTheme = InferSelectModel<typeof dayThemes>;
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export type ReferenceItem = InferSelectModel<typeof referenceItems>;
 export type LiteratureStatus = 'to_read' | 'reading' | 'reviewed';
 export type ItemLink = InferSelectModel<typeof itemLinks>;

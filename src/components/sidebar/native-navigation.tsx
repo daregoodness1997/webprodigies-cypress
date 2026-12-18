@@ -6,6 +6,7 @@ import React from 'react';
 import { twMerge } from 'tailwind-merge';
 import {
   BookMarked,
+  CalendarDays,
   Home,
   ListChecks,
   Network,
@@ -33,10 +34,12 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
 }) => {
   const pathname = usePathname();
   const workspaceHref = `/dashboard/${myWorkspaceId}`;
+  const calendarHref = `/dashboard/${myWorkspaceId}/calendar`;
   const goalsHref = `/dashboard/${myWorkspaceId}/goals`;
   const mindMapHref = `/dashboard/${myWorkspaceId}/mind-map`;
   const referencesHref = `/dashboard/${myWorkspaceId}/references`;
   const isHomeActive = pathname === workspaceHref;
+  const isCalendarActive = pathname === calendarHref;
   const isGoalsActive = pathname === goalsHref;
   const isMindMapActive = pathname === mindMapHref;
   const isReferencesActive = pathname === referencesHref;
@@ -67,6 +70,14 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
           >
             <Home className="h-4 w-4 shrink-0" />
             {!collapsed && <span className="truncate">My Workspace</span>}
+          </Link>
+          <Link
+            href={calendarHref}
+            title={collapsed ? 'Calendar' : undefined}
+            className={itemClassName(isCalendarActive)}
+          >
+            <CalendarDays className="h-4 w-4 shrink-0" />
+            {!collapsed && <span className="truncate">Calendar</span>}
           </Link>
           <Link
             href={goalsHref}

@@ -279,6 +279,29 @@ export const checklistItems = pgTable('checklist_items', {
   }),
 });
 
+export const dayThemes = pgTable('day_themes', {
+  id: uuid('id').defaultRandom().primaryKey().notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  // 0 = Sunday … 6 = Saturday (matches JavaScript Date.getDay()).
+  weekday: integer('weekday').notNull(),
+  theme: text('theme').notNull().default(''),
+  focus: text('focus'),
+});
+
 export const referenceItems = pgTable('reference_items', {
   id: uuid('id').defaultRandom().primaryKey().notNull(),
   createdAt: timestamp('created_at', {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookMarked,
+  CalendarDays,
   Check,
   ChevronRight,
   FileText,
@@ -91,12 +92,14 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
   const nestedSegment = segments[3];
 
   const isFilesPage = sectionSegment === 'files';
+  const isCalendarPage = sectionSegment === 'calendar';
   const isGoalsPage = sectionSegment === 'goals';
   const isNotesPage = sectionSegment === 'notes';
   const isMindMapPage = sectionSegment === 'mind-map';
   const isReferencesPage = sectionSegment === 'references';
   const isSpecialSection =
     isFilesPage ||
+    isCalendarPage ||
     isGoalsPage ||
     isNotesPage ||
     isMindMapPage ||
@@ -173,6 +176,16 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
       href: `${workspaceHref}/references`,
       icon: (
         <BookMarked className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+      ),
+      current: true,
+    });
+  } else if (isCalendarPage) {
+    crumbs.push({
+      key: 'calendar',
+      label: 'Calendar',
+      href: `${workspaceHref}/calendar`,
+      icon: (
+        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
       ),
       current: true,
     });
@@ -277,6 +290,20 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         >
           <BookMarked className="h-4 w-4 text-muted-foreground/60" />
           <span className="hidden lg:inline">References</span>
+        </Link>
+        <Link
+          href={`/dashboard/${workspaceId}/calendar`}
+          aria-current={isCalendarPage ? 'page' : undefined}
+          title="Calendar"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium transition-colors sm:px-3',
+            isCalendarPage
+              ? 'bg-ink/[0.06] text-ink'
+              : 'text-muted-foreground hover:bg-ink/5 hover:text-ink'
+          )}
+        >
+          <CalendarDays className="h-4 w-4 text-muted-foreground/60" />
+          <span className="hidden xl:inline">Calendar</span>
         </Link>
         <Link
           href={`/dashboard/${workspaceId}/goals`}

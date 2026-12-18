@@ -47,6 +47,17 @@ const statements = [
   )`,
   `create index if not exists "checklist_items_workspace_date_idx"
     on "public"."checklist_items" ("workspace_id", "checklist_date")`,
+  `create table if not exists "public"."day_themes" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "updated_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "weekday" integer not null check ("weekday" >= 0 and "weekday" <= 6),
+    "theme" text not null default '',
+    "focus" text
+  )`,
+  `create unique index if not exists "day_themes_workspace_weekday_idx"
+    on "public"."day_themes" ("workspace_id", "weekday")`,
   `create table if not exists "public"."reference_items" (
     "id" uuid primary key default gen_random_uuid() not null,
     "created_at" timestamp with time zone default now() not null,
@@ -92,6 +103,7 @@ const requiredTables = [
   'folder_uploads',
   'goals',
   'checklist_items',
+  'day_themes',
   'reference_items',
   'item_links',
 ];
@@ -107,6 +119,7 @@ const countExistingTables = async (client: ReturnType<typeof getRawSqlClient>) =
         'folder_uploads',
         'goals',
         'checklist_items',
+        'day_themes',
         'reference_items',
         'item_links'
       )
