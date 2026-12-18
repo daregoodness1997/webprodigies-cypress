@@ -1,39 +1,55 @@
--- Create the Supabase Storage buckets used by LumenOne:
--- BlockNote attachments, banners, avatars, and workspace logos.
--- Run in the Supabase SQL editor. Safe to re-run if the buckets already exist.
-insert into storage.buckets (id, name, public, file_size_limit)
+-- LumenOne Supabase Storage buckets.
+-- Bucket IDs are the exact names used by the app:
+--   file-attachments  -> BlockNote document uploads / attachments
+--   file-banners      -> workspace, folder, and file banners
+--   avatars           -> user profile pictures
+--   workspace-logos   -> workspace logos
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
-  ('file-attachments', 'file-attachments', true, 52428800),
-  ('file-banners', 'file-banners', true, 52428800),
-  ('avatars', 'avatars', true, 52428800),
-  ('workspace-logos', 'workspace-logos', true, 52428800)
+  ('file-attachments', 'file-attachments', true, 52428800, null),
+  ('file-banners', 'file-banners', true, 52428800, null),
+  ('avatars', 'avatars', true, 52428800, null),
+  ('workspace-logos', 'workspace-logos', true, 52428800, null)
 on conflict (id) do update
-  set public = excluded.public,
-      file_size_limit = excluded.file_size_limit;
+  set name = excluded.name,
+      public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
--- Public read access for URLs stored in documents, banners, avatars, and logos.
-drop policy if exists "Public read file attachments" on storage.objects;
-create policy "Public read file attachments"
+drop policy if exists "LumenOne public storage read" on storage.objects;
+create policy "LumenOne public storage read"
   on storage.objects for select
-  using (bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos'));
+  to public
+  using (
+    bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos')
+  );
 
--- Authenticated users can upload files to the app buckets.
-drop policy if exists "Authenticated upload file attachments" on storage.objects;
-create policy "Authenticated upload file attachments"
+drop policy if exists "LumenOne authenticated storage upload" on storage.objects;
+create policy "LumenOne authenticated storage upload"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos'));
+  with check (
+    bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos')
+  );
 
--- Owners can update or remove their own uploaded files.
-drop policy if exists "Owners update file attachments" on storage.objects;
-create policy "Owners update file attachments"
+drop policy if exists "LumenOne owner storage update" on storage.objects;
+create policy "LumenOne owner storage update"
   on storage.objects for update
   to authenticated
-  using (bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos') and owner = auth.uid())
-  with check (bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos') and owner = auth.uid());
+  using (
+    bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos')
+    and owner = auth.uid()
+  )
+  with check (
+    bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos')
+    and owner = auth.uid()
+  );
 
-drop policy if exists "Owners delete file attachments" on storage.objects;
-create policy "Owners delete file attachments"
+drop policy if exists "LumenOne owner storage delete" on storage.objects;
+create policy "LumenOne owner storage delete"
   on storage.objects for delete
   to authenticated
-  using (bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos') and owner = auth.uid());
+  using (
+    bucket_id in ('file-attachments', 'file-banners', 'avatars', 'workspace-logos')
+    and owner = auth.uid()
+  );

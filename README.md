@@ -27,9 +27,27 @@ Copy `.env.example` to `.env.local` and fill in your Supabase and database value
 When no storage bucket exists yet, attachments up to 2MB are embedded in the
 Supabase document payload so uploads still persist.
 
-Apply `migrations/storage_file_attachments.sql` in the Supabase SQL editor to create
-the app's storage buckets and policies (attachments, banners, avatars, workspace
-logos) for full Supabase Storage hosting.
+## Supabase migrations and storage
+
+Supabase CLI migrations live in `supabase/migrations/`. They are the source of truth
+for hosted Supabase changes and include the LumenOne baseline schema plus the four
+storage buckets used by the app:
+
+- `file-attachments` — BlockNote document uploads and attachments
+- `file-banners` — workspace, folder, and file banners
+- `avatars` — user profile pictures
+- `workspace-logos` — workspace logos
+
+Link the project once, then apply pending migrations:
+
+```bash
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push --remote
+```
+
+The older Drizzle-generated SQL in `migrations/` remains for local Drizzle tooling.
+`migrations/storage_file_attachments.sql` is kept as a convenience copy of the
+storage migration for environments that apply SQL manually.
 
 ## Development
 
