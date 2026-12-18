@@ -42,12 +42,12 @@ const getDatabaseUrl = () => {
 const getDatabase = (): Database => {
   if (!database) {
     client = postgres(getDatabaseUrl(), {
-      max: 1,
+      max: 3,
       // Supabase's transaction pooler (port 6543) hands each transaction to a
       // different backend, so connection-level prepared statements can hang or
       // fail. Always use simple, unprepared queries with pooler-safe timeouts.
       prepare: false,
-      connect_timeout: 15,
+      connect_timeout: 10,
       idle_timeout: 20,
       max_lifetime: 60 * 5,
     });
