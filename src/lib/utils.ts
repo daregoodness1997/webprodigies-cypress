@@ -21,6 +21,16 @@ export const getURL = () => {
     'http://localhost:3000/';
 
   url = url.includes('http') ? url : `https://${url}`;
+
+  // Never downgrade an https page to http links/redirects (mixed content).
+  if (
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    url.startsWith('http://')
+  ) {
+    url = url.replace(/^http:\/\//, 'https://');
+  }
+
   url = url.charAt(url.length - 1) === '/' ? url : `${url}/`;
   return url;
 };

@@ -3,25 +3,59 @@ export const dynamic = 'force-dynamic';
 import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, FileText, FolderOpen, Inbox } from 'lucide-react';
+import {
+  ArrowRight,
+  FileArchive,
+  FileAudio,
+  FileImage,
+  FileText,
+  FileVideo,
+  FolderOpen,
+  Inbox,
+  Paperclip,
+} from 'lucide-react';
 
 import {
   getFolders,
   getWorkspaceDetails,
   getWorkspaceFiles,
 } from '@/lib/supabase/queries';
-import { File, Folder } from '@/lib/supabase/supabase.types';
+import { getWorkspaceUploads } from '@/lib/supabase/uploads';
+import { File, Folder, FolderUpload } from '@/lib/supabase/supabase.types';
+import {
+  formatBytes,
+  getUploadKind,
+  getUploadKindLabel,
+  UploadKind,
+} from '@/lib/file-utils';
+
+const uploadKindIcon = (kind: UploadKind) => {
+  switch (kind) {
+    case 'image':
+      return FileImage;
+    case 'video':
+      return FileVideo;
+    case 'audio':
+      return FileAudio;
+    case 'archive':
+      return FileArchive;
+    default:
+      return FileText;
+  }
+};
 
 interface FilesPageProps {
   params: { workspaceId: string };
 }
 
 const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
-  const [workspaceResult, foldersResult, filesResult] = await Promise.all([
-    getWorkspaceDetails(params.workspaceId),
-    getFolders(params.workspaceId),
-    getWorkspaceFiles(params.workspaceId),
-  ]);
+  const [workspaceResult, foldersResult, filesResult, uploadsResult] =
+    await Promise.all([
+      getWorkspaceDetails(params.workspaceId),
+      getFolders(params.workspaceId),
+      getWorkspaceFiles(params.workspaceId),
+      getWorkspaceUploads(params.workspaceId),
+    ]);
 
   const workspace = workspaceResult.data?.[0];
   if (!workspace) redirect('/dashboard');
@@ -32,6 +66,7 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
   const files = ((filesResult.data || []) as File[]).filter(
     (file) => !file.inTrash
   );
+  const uploads = (uploadsResult.data || []) as FolderUpload[];
 
   const filesByFolder = new Map<string, File[]>();
   files.forEach((file) => {
@@ -40,12 +75,26 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
     filesByFolder.set(file.folderId, folderFiles);
   });
 
+  const uploadsByFolder = new Map<string, FolderUpload[]>();
+  uploads.forEach((upload) => {
+    const folderUploads = uploadsByFolder.get(upload.folderId) || [];
+    folderUploads.push(upload);
+    uploadsByFolder.set(upload.folderId, folderUploads);
+  });
+
   const folderIds = new Set(folders.map((folder) => folder.id));
   const ungroupedFiles = files.filter((file) => !folderIds.has(file.folderId));
+  const visibleUploadIds = new Set(folders.map((folder) => folder.id));
+  const visibleUploads = uploads.filter((upload) =>
+    visibleUploadIds.has(upload.folderId)
+  );
 
   const fileCountLabel = `${files.length} file${files.length === 1 ? '' : 's'}`;
   const folderCountLabel = `${folders.length} folder${
     folders.length === 1 ? '' : 's'
+  }`;
+  const uploadCountLabel = `${visibleUploads.length} upload${
+    visibleUploads.length === 1 ? '' : 's'
   }`;
 
   return (
@@ -57,7 +106,9 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
             Files
           </h1>
           <p className="text-[13px] text-muted-foreground">
-            {folderCountLabel} · {fileCountLabel} in “{workspace.title}”
+            {`${folderCountLabel} · ${fileCountLabel}${
+              visibleUploads.length ? ` · ${uploadCountLabel}` : ''
+            } in “${workspace.title}”`}
           </p>
         </div>
         <Link
@@ -69,7 +120,7 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
         </Link>
       </div>
 
-      {!folders.length && !files.length ? (
+      {!folders.length && !files.length && !uploads.length ? (
         <div className="mt-7 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-muted/50 px-4 py-12 text-center">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-foreground">
             <Inbox className="h-5 w-5" />
@@ -84,6 +135,7 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
         <div className="mt-7 space-y-4">
           {folders.map((folder) => {
             const folderFiles = filesByFolder.get(folder.id) || [];
+            const folderUploads = uploadsByFolder.get(folder.id) || [];
             return (
               <section
                 key={folder.id}
@@ -104,19 +156,34 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
                       <span className="block text-[11px] text-muted-foreground">
                         {folderFiles.length} file
                         {folderFiles.length === 1 ? '' : 's'}
+                        {folderUploads.length
+                          ? ` · ${folderUploads.length} upload${
+                              folderUploads.length === 1 ? '' : 's'
+                            }`
+                          : ''}
                       </span>
                     </span>
                   </Link>
-                  <Link
-                    href={`/dashboard/${params.workspaceId}/${folder.id}`}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
-                  >
-                    Open
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Link
+                      href={`/dashboard/${params.workspaceId}/${folder.id}#uploads`}
+                      title={`Upload files to ${folder.title}`}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+                    >
+                      <Paperclip className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Uploads</span>
+                    </Link>
+                    <Link
+                      href={`/dashboard/${params.workspaceId}/${folder.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+                    >
+                      Open
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
 
-                {folderFiles.length ? (
+                {folderFiles.length > 0 && (
                   <ul className="divide-y divide-line/60">
                     {folderFiles.map((file) => (
                       <li key={file.id}>
@@ -137,10 +204,41 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
                       </li>
                     ))}
                   </ul>
-                ) : (
+                )}
+
+                {folderUploads.length > 0 && (
+                  <ul className="divide-y divide-line/60 border-t border-line/60 bg-ink/[0.012]">
+                    {folderUploads.map((upload) => {
+                      const kind = getUploadKind(upload.mimeType, upload.name);
+                      const Icon = uploadKindIcon(kind);
+                      return (
+                        <li key={upload.id}>
+                          <Link
+                            href={`/dashboard/${params.workspaceId}/${folder.id}#uploads`}
+                            className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-ink/[0.03] hover:text-ink sm:px-5"
+                          >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink/[0.04] text-muted-foreground">
+                              <Icon className="h-3.5 w-3.5" />
+                            </span>
+                            <span className="truncate font-medium">
+                              {upload.name}
+                            </span>
+                            <span className="ml-auto shrink-0 text-[11px] text-muted-foreground/70">
+                              {getUploadKindLabel(kind, upload.name)} ·{' '}
+                              {formatBytes(Number(upload.size))}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {folderFiles.length === 0 && folderUploads.length === 0 && (
                   <p className="px-4 py-3 text-[12px] text-muted-foreground/80 sm:px-5">
                     No files in this folder yet. Hover it in the sidebar and
-                    press + to add one.
+                    press + to add a note, or use Uploads to add images and
+                    PDFs.
                   </p>
                 )}
               </section>

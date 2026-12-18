@@ -1,6 +1,8 @@
 import { relations, sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
+  date,
   integer,
   jsonb,
   pgTable,
@@ -45,6 +47,7 @@ export const folders = pgTable('folders', {
   data: text('data'),
   inTrash: text('in_trash'),
   bannerUrl: text('banner_url'),
+  folderType: text('folder_type').notNull().default('general'),
   workspaceId: uuid('workspace_id')
     .notNull()
     .references(() => workspaces.id, {
@@ -136,6 +139,68 @@ export const collaborators = pgTable('collaborators', {
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+});
+
+export const folderUploads = pgTable('folder_uploads', {
+  id: uuid('id').defaultRandom().primaryKey().notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  folderId: uuid('folder_id')
+    .notNull()
+    .references(() => folders.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  storagePath: text('storage_path').notNull(),
+  bucket: text('bucket').notNull().default('file-attachments'),
+  mimeType: text('mime_type').notNull().default('application/octet-stream'),
+  size: bigint('size', { mode: 'number' }).notNull().default(0),
+});
+
+export const goals = pgTable('goals', {
+  id: uuid('id').defaultRandom().primaryKey().notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  period: text('period').notNull().default('daily'),
+  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  completed: boolean('completed').notNull().default(false),
+  completedAt: timestamp('completed_at', {
+    withTimezone: true,
+    mode: 'string',
+  }),
+});
+
+export const checklistItems = pgTable('checklist_items', {
+  id: uuid('id').defaultRandom().primaryKey().notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  checklistDate: date('checklist_date', { mode: 'string' }).notNull(),
+  completed: boolean('completed').notNull().default(false),
+  completedAt: timestamp('completed_at', {
+    withTimezone: true,
+    mode: 'string',
+  }),
 });
 
 //Dont Delete!!!

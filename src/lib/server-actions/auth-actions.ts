@@ -28,11 +28,17 @@ export async function actionSignUpUser({
     .eq('email', email);
 
   if (data?.length) return { error: { message: 'User already exists', data } };
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '')
+  )
+    .replace(/^http:\/\//, 'https://')
+    .replace(/\/?$/, '/');
   const response = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}api/auth/callback`,
+      emailRedirectTo: `${siteUrl}api/auth/callback`,
     },
   });
   return response;

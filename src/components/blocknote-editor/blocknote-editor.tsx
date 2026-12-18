@@ -25,10 +25,23 @@ import Image from 'next/image';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import EmojiPicker from '../global/emoji-picker';
 import BannerUpload from '../banner-upload/banner-upload';
-import { Pencil, XCircleIcon } from 'lucide-react';
+import { Network, Pencil, XCircleIcon } from 'lucide-react';
+import Link from 'next/link';
+import ItemConnections from '../links/item-connections';
 import { useSocket } from '@/lib/providers/socket-provider';
 import { useSupabaseUser } from '@/lib/providers/supabase-user-provider';
-import BlockNoteSurface from './blocknote-surface';
+import dynamic from 'next/dynamic';
+
+// BlockNote reads `window` while creating the editor instance, so it must only
+// render in the browser. Server-rendering it throws "window is not defined".
+const BlockNoteSurface = dynamic(() => import('./blocknote-surface'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex min-h-[240px] items-center justify-center px-6 py-10 text-[13px] text-muted-foreground">
+      Loading editor…
+    </div>
+  ),
+});
 import { parseDocumentToBlocks } from '@/lib/workspace-content';
 import { useToast } from '../ui/use-toast';
 import ConfirmDialog from '../ui/confirm-dialog';
@@ -796,8 +809,50 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
             onChange={handleContentChange}
             remoteChange={remoteChange}
             uploadFile={uploadFile}
+            workspaceId={workspaceId}
           />
         </div>
+
+        {(dirType === 'file' || dirType === 'folder') && workspaceId && (
+          <section
+            className="surface-card mt-5 overflow-hidden"
+            aria-labelledby="editor-links-heading"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-3.5 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-foreground">
+                  <Network className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2
+                    id="editor-links-heading"
+                    className="text-[13.5px] font-semibold text-ink"
+                  >
+                    Linked items
+                  </h2>
+                  <p className="text-[11.5px] text-muted-foreground">
+                    Connect this {dirType === 'file' ? 'note' : 'folder'} to
+                    other notes, folders or references
+                  </p>
+                </div>
+              </div>
+              <Link
+                href={`/dashboard/${workspaceId}/mind-map`}
+                className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-muted-foreground transition-colors hover:text-ink"
+              >
+                Mind map
+                <Network className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="px-4 py-4 sm:px-5">
+              <ItemConnections
+                workspaceId={workspaceId}
+                itemType={dirType}
+                itemId={fileId}
+              />
+            </div>
+          </section>
+        )}
       </div>
 
       <ConfirmDialog

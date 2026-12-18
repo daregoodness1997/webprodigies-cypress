@@ -10,6 +10,8 @@ and Supabase data intact.
 
 - ✍️ BlockNote block-based document editor with inline title editing
 - ☁️ Supabase-backed document saving and Supabase Storage file uploads
+- 📤 Upload images, PDFs, documents, audio and video straight into any folder with drag-and-drop, in-app previews, downloads, and delete
+- 🎯 Goals & daily checklist page with daily, weekly, and monthly goals plus per-day checklists
 - 🔎 Workspace-only Research Assistant that searches your real notes and files
 - 📁 Folders and files that auto-open when newly created
 - 🟢 Real-time collaboration, live block sync, and presence avatars
@@ -44,6 +46,11 @@ Link the project once, then apply pending migrations:
 npx supabase link --project-ref <your-project-ref>
 npx supabase db push --remote
 ```
+
+`supabase/migrations/20261218120000_folder_uploads_goals_checklists.sql` adds the
+tables used by folder uploads, goals, and daily checklists. The app also creates
+these tables on first use when they are missing, so the features work right away;
+applying the migration keeps hosted Supabase deployments fully in sync.
 
 The older Drizzle-generated SQL in `migrations/` remains for local Drizzle tooling.
 `migrations/storage_file_attachments.sql` is kept as a convenience copy of the

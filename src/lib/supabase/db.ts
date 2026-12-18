@@ -41,7 +41,16 @@ const getDatabaseUrl = () => {
 
 const getDatabase = (): Database => {
   if (!database) {
-    client = postgres(getDatabaseUrl(), { max: 1 });
+    client = postgres(getDatabaseUrl(), {
+      max: 1,
+      // Supabase's transaction pooler (port 6543) hands each transaction to a
+      // different backend, so connection-level prepared statements can hang or
+      // fail. Always use simple, unprepared queries with pooler-safe timeouts.
+      prepare: false,
+      connect_timeout: 15,
+      idle_timeout: 20,
+      max_lifetime: 60 * 5,
+    });
     database = drizzle(client, { schema });
   }
 
@@ -57,5 +66,13 @@ const db = new Proxy({} as Database, {
     return typeof value === 'function' ? value.bind(instance) : value;
   },
 });
+
+export const getRawSqlClient = () => {
+  getDatabase();
+  if (!client) {
+    throw new Error('PostgreSQL client is not available.');
+  }
+  return client;
+};
 
 export default db;

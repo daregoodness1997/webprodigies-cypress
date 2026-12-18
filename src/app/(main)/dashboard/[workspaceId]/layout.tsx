@@ -41,7 +41,13 @@ const Layout: React.FC<LayoutProps> = async ({ children, params }) => {
       <Sidebar params={params} />
       <div className="flex min-w-0 flex-1 gap-3">
         <section className="surface-card flex min-w-0 flex-1 flex-col overflow-hidden">
-          <WorkspaceTopBar workspaceId={params.workspaceId} />
+          <WorkspaceTopBar
+            workspaceId={params.workspaceId}
+            workspaceTitle={workspaceDetails?.title}
+            workspaceIcon={workspaceDetails?.iconId}
+            folders={folders}
+            files={files}
+          />
           <div className="min-h-0 flex-1 overflow-y-auto pb-20 sm:pb-0">
             {children}
           </div>

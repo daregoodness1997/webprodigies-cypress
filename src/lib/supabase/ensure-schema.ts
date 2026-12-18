@@ -1,0 +1,167 @@
+import { getRawSqlClient } from './db';
+
+// Keeps new installs working even before `supabase db push` is run. The same
+// statements live in the supabase/migrations files.
+const statements = [
+  `alter table "public"."folders" add column if not exists "folder_type" text not null default 'general'`,
+  `update "public"."folders"
+    set "folder_type" = 'literature'
+    where "folder_type" = 'general' and "title" ~* 'literature\\s*(review|view)'`,
+  `create table if not exists "public"."folder_uploads" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "folder_id" uuid not null references "public"."folders"("id") on delete cascade,
+    "name" text not null,
+    "storage_path" text not null,
+    "bucket" text not null default 'file-attachments',
+    "mime_type" text not null default 'application/octet-stream',
+    "size" bigint not null default 0
+  )`,
+  `create index if not exists "folder_uploads_folder_id_idx"
+    on "public"."folder_uploads" ("folder_id")`,
+  `create index if not exists "folder_uploads_workspace_id_idx"
+    on "public"."folder_uploads" ("workspace_id")`,
+  `create table if not exists "public"."goals" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "title" text not null,
+    "period" text not null default 'daily' check ("period" in ('daily', 'weekly', 'monthly')),
+    "due_date" date not null,
+    "completed" boolean not null default false,
+    "completed_at" timestamp with time zone
+  )`,
+  `create index if not exists "goals_workspace_id_idx"
+    on "public"."goals" ("workspace_id")`,
+  `create index if not exists "goals_workspace_period_idx"
+    on "public"."goals" ("workspace_id", "period")`,
+  `create table if not exists "public"."checklist_items" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "title" text not null,
+    "checklist_date" date not null,
+    "completed" boolean not null default false,
+    "completed_at" timestamp with time zone
+  )`,
+  `create index if not exists "checklist_items_workspace_date_idx"
+    on "public"."checklist_items" ("workspace_id", "checklist_date")`,
+  `create table if not exists "public"."reference_items" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "title" text not null,
+    "authors" text,
+    "year" text,
+    "url" text,
+    "doi" text,
+    "notes" text,
+    "research_area" text,
+    "methodology" text,
+    "key_findings" text,
+    "limitations" text,
+    "relevance" text,
+    "status" text not null default 'to_read'
+  )`,
+  `alter table "public"."reference_items" add column if not exists "research_area" text`,
+  `alter table "public"."reference_items" add column if not exists "methodology" text`,
+  `alter table "public"."reference_items" add column if not exists "key_findings" text`,
+  `alter table "public"."reference_items" add column if not exists "limitations" text`,
+  `alter table "public"."reference_items" add column if not exists "relevance" text`,
+  `alter table "public"."reference_items" add column if not exists "status" text not null default 'to_read'`,
+  `create index if not exists "reference_items_workspace_id_idx"
+    on "public"."reference_items" ("workspace_id")`,
+  `create table if not exists "public"."item_links" (
+    "id" uuid primary key default gen_random_uuid() not null,
+    "created_at" timestamp with time zone default now() not null,
+    "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
+    "source_type" text not null check ("source_type" in ('file', 'folder', 'reference')),
+    "source_id" uuid not null,
+    "target_type" text not null check ("target_type" in ('file', 'folder', 'reference')),
+    "target_id" uuid not null,
+    "label" text
+  )`,
+  `create index if not exists "item_links_workspace_id_idx"
+    on "public"."item_links" ("workspace_id")`,
+  `create unique index if not exists "item_links_pair_idx"
+    on "public"."item_links" ("workspace_id", "source_type", "source_id", "target_type", "target_id")`,
+];
+
+const requiredTables = [
+  'folder_uploads',
+  'goals',
+  'checklist_items',
+  'reference_items',
+  'item_links',
+];
+
+let schemaPromise: Promise<void> | null = null;
+
+const countExistingTables = async (client: ReturnType<typeof getRawSqlClient>) => {
+  const rows = await client<{ n: number }[]>`
+    select count(*)::int as n
+    from information_schema.tables
+    where table_schema = 'public'
+      and table_name in (
+        'folder_uploads',
+        'goals',
+        'checklist_items',
+        'reference_items',
+        'item_links'
+      )
+  `;
+  return rows[0]?.n ?? 0;
+};
+
+const hasFolderTypeColumn = async (
+  client: ReturnType<typeof getRawSqlClient>
+) => {
+  const rows = await client<{ n: number }[]>`
+    select count(*)::int as n
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'folders'
+      and column_name = 'folder_type'
+  `;
+  return (rows[0]?.n ?? 0) > 0;
+};
+
+export const ensureAppSchema = async () => {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      const client = getRawSqlClient();
+
+      // Fast path: never run DDL on a normal request once the tables exist.
+      // Re-running CREATE TABLE/INDEX on every serverless cold start caused
+      // cross-lambda lock contention and Postgres statement timeouts.
+      if (
+        (await countExistingTables(client)) === requiredTables.length &&
+        (await hasFolderTypeColumn(client))
+      ) {
+        return;
+      }
+
+      // Serialize DDL across concurrent cold starts and cap how long it can
+      // wait, so a migration can never queue up every query on the database.
+      await client.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtext('lumenone_app_schema'))`;
+        await tx`set local statement_timeout = '15s'`;
+        if (
+          (await countExistingTables(tx as any)) === requiredTables.length &&
+          (await hasFolderTypeColumn(tx as any))
+        ) {
+          return;
+        }
+        for (const statement of statements) {
+          await tx.unsafe(statement);
+        }
+      });
+    })().catch((error) => {
+      schemaPromise = null;
+      throw error;
+    });
+  }
+
+  return schemaPromise;
+};

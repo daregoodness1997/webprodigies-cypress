@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import React from 'react';
 import { twMerge } from 'tailwind-merge';
-import { Home, Plus, Settings as SettingsIcon, Trash2 } from 'lucide-react';
+import {
+  BookMarked,
+  Home,
+  ListChecks,
+  Network,
+  Plus,
+  Settings as SettingsIcon,
+  Trash2,
+} from 'lucide-react';
 import Settings from '../settings/settings';
 import Trash from '../trash/trash';
 import ModeToggle from '../global/mode-toggle';
@@ -25,7 +33,13 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
 }) => {
   const pathname = usePathname();
   const workspaceHref = `/dashboard/${myWorkspaceId}`;
+  const goalsHref = `/dashboard/${myWorkspaceId}/goals`;
+  const mindMapHref = `/dashboard/${myWorkspaceId}/mind-map`;
+  const referencesHref = `/dashboard/${myWorkspaceId}/references`;
   const isHomeActive = pathname === workspaceHref;
+  const isGoalsActive = pathname === goalsHref;
+  const isMindMapActive = pathname === mindMapHref;
+  const isReferencesActive = pathname === referencesHref;
 
   const itemClassName = (active = false) =>
     cn(
@@ -53,6 +67,30 @@ const NativeNavigation: React.FC<NativeNavigationProps> = ({
           >
             <Home className="h-4 w-4 shrink-0" />
             {!collapsed && <span className="truncate">My Workspace</span>}
+          </Link>
+          <Link
+            href={goalsHref}
+            title={collapsed ? 'Goals & checklist' : undefined}
+            className={itemClassName(isGoalsActive)}
+          >
+            <ListChecks className="h-4 w-4 shrink-0" />
+            {!collapsed && <span className="truncate">Goals &amp; checklist</span>}
+          </Link>
+          <Link
+            href={mindMapHref}
+            title={collapsed ? 'Mind map' : undefined}
+            className={itemClassName(isMindMapActive)}
+          >
+            <Network className="h-4 w-4 shrink-0" />
+            {!collapsed && <span className="truncate">Mind map</span>}
+          </Link>
+          <Link
+            href={referencesHref}
+            title={collapsed ? 'Reference manager' : undefined}
+            className={itemClassName(isReferencesActive)}
+          >
+            <BookMarked className="h-4 w-4 shrink-0" />
+            {!collapsed && <span className="truncate">References</span>}
           </Link>
           <CustomDialogTrigger
             header="Create A Workspace"

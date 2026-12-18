@@ -1,10 +1,17 @@
 'use server';
 import { validate } from 'uuid';
-import { files, folders, users, workspaces } from '../../../migrations/schema';
+import {
+  files,
+  folders,
+  itemLinks,
+  users,
+  workspaces,
+} from '../../../migrations/schema';
 import db from './db';
 import { File, Folder, User, workspace } from './supabase.types';
-import { and, eq, ilike, notExists } from 'drizzle-orm';
+import { and, eq, ilike, inArray, notExists, or } from 'drizzle-orm';
 import { collaborators } from './schema';
+import { ensureAppSchema } from './ensure-schema';
 import { revalidatePath } from 'next/cache';
 
 export const createWorkspace = async (workspace: workspace) => {
@@ -37,6 +44,7 @@ export const getFolders = async (workspaceId: string) => {
     };
 
   try {
+    await ensureAppSchema();
     const results: Folder[] | [] = await db
       .select()
       .from(folders)
@@ -88,9 +96,31 @@ export const getFileDetails = async (fileId: string) => {
   }
 };
 
+const deleteLinksForItems = async (
+  itemType: 'file' | 'folder',
+  ids: string[]
+) => {
+  if (!ids.length) return;
+  await db
+    .delete(itemLinks)
+    .where(
+      or(
+        and(
+          eq(itemLinks.sourceType, itemType),
+          inArray(itemLinks.sourceId, ids)
+        ),
+        and(
+          eq(itemLinks.targetType, itemType),
+          inArray(itemLinks.targetId, ids)
+        )
+      )
+    );
+};
+
 export const deleteFile = async (fileId: string) => {
   if (!fileId) return { data: null, error: 'Error' };
   try {
+    await deleteLinksForItems('file', [fileId]);
     await db.delete(files).where(eq(files.id, fileId));
     return { data: null, error: null };
   } catch (error) {
@@ -102,6 +132,15 @@ export const deleteFile = async (fileId: string) => {
 export const deleteFolder = async (folderId: string) => {
   if (!folderId) return { data: null, error: 'Error' };
   try {
+    const folderFiles = (await db
+      .select({ id: files.id })
+      .from(files)
+      .where(eq(files.folderId, folderId))) as { id: string }[];
+    await deleteLinksForItems(
+      'file',
+      folderFiles.map((file) => file.id)
+    );
+    await deleteLinksForItems('folder', [folderId]);
     await db.delete(folders).where(eq(folders.id, folderId));
     return { data: null, error: null };
   } catch (error) {
@@ -118,6 +157,7 @@ export const getFolderDetails = async (folderId: string) => {
   }
 
   try {
+    await ensureAppSchema();
     const response = (await db
       .select()
       .from(folders)
@@ -274,6 +314,7 @@ export const findUser = async (userId: string) => {
 
 export const createFolder = async (folder: Folder) => {
   try {
+    await ensureAppSchema();
     const results = await db.insert(folders).values(folder);
     return { data: null, error: null };
   } catch (error) {
@@ -297,6 +338,7 @@ export const updateFolder = async (
   folderId: string
 ) => {
   try {
+    await ensureAppSchema();
     await db.update(folders).set(folder).where(eq(folders.id, folderId));
     return { data: null, error: null };
   } catch (error) {

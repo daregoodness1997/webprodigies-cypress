@@ -19,6 +19,11 @@ import { v4 } from 'uuid';
 import { useSupabaseUser } from '@/lib/providers/supabase-user-provider';
 import ConfirmDialog from '../ui/confirm-dialog';
 import { FolderFilesSkeleton } from '../layout/page-skeletons';
+import {
+  createNoteTemplateData,
+  getFolderType,
+  getUntitledLabel,
+} from '@/lib/folder-types';
 
 interface DropdownProps {
   title: string;
@@ -298,12 +303,16 @@ const Dropdown: React.FC<DropdownProps> = ({
 
   const addNewFile = async () => {
     if (!workspaceId) return;
+    const parentFolder = state.workspaces
+      .find((workspace) => workspace.id === workspaceId)
+      ?.folders.find((folder) => folder.id === id);
+    const folderType = parentFolder?.folderType;
     const newFile: File = {
       folderId: id,
-      data: null,
+      data: createNoteTemplateData(folderType),
       createdAt: new Date().toISOString(),
       inTrash: null,
-      title: 'Untitled',
+      title: getUntitledLabel(folderType),
       iconId: '📄',
       id: v4(),
       workspaceId,
@@ -336,6 +345,13 @@ const Dropdown: React.FC<DropdownProps> = ({
           ?.folders.find((folder) => folder.id === id)
           ?.files.filter((file) => !file.inTrash) || []
       : [];
+  const folderTypeDef = useMemo(() => {
+    if (listType !== 'folder') return getFolderType(null);
+    const folder = state.workspaces
+      .find((workspace) => workspace.id === workspaceId)
+      ?.folders.find((entry) => entry.id === id);
+    return getFolderType(folder?.folderType);
+  }, [state, workspaceId, id, listType]);
   const isFolderFilesLoading =
     listType === 'folder' &&
     (!!folderFilesLoading[id] ||
@@ -401,10 +417,12 @@ const Dropdown: React.FC<DropdownProps> = ({
               </button>
             </TooltipComponent>
             {listType === 'folder' && !isEditing && (
-              <TooltipComponent message="Add File">
+              <TooltipComponent message={folderTypeDef.newEntryLabel}>
                 <button
                   type="button"
-                  aria-label={`Add a file to ${folderTitle || 'folder'}`}
+                  aria-label={`Add a ${folderTypeDef.entryNoun} to ${
+                    folderTitle || 'folder'
+                  }`}
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -438,7 +456,8 @@ const Dropdown: React.FC<DropdownProps> = ({
             })
           ) : (
             <p className="ml-5 rounded-lg px-1.5 py-1 text-[11.5px] leading-snug text-muted-foreground/70">
-              No files yet. Hover this folder and press + to add one.
+              No {folderTypeDef.entryNounPlural} yet. Hover this folder and
+              press + to add one.
             </p>
           )}
         </AccordionContent>

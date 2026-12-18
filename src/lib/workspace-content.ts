@@ -260,6 +260,15 @@ const extractTextFromValue = (value: any): string => {
   if (value.props?.caption && typeof value.props.caption === 'string') {
     parts.push(value.props.caption);
   }
+  if (value.props?.title && typeof value.props.title === 'string') {
+    parts.push(value.props.title);
+  }
+  if (value.props?.authors && typeof value.props.authors === 'string') {
+    parts.push(value.props.authors);
+  }
+  if (value.props?.year && typeof value.props.year === 'string') {
+    parts.push(value.props.year);
+  }
   return parts.join('\n');
 };
 

@@ -22,13 +22,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    const socketInstance = new (ClientIO as any)(
-      process.env.NEXT_PUBLIC_SITE_URL!,
-      {
-        path: '/api/socket/io',
-        addTrailingSlash: false,
-      }
-    );
+    // Always connect over the page's own origin so an http:// NEXT_PUBLIC_SITE_URL
+    // can never trigger a blocked mixed-content WebSocket on an https:// page.
+    const socketInstance = new (ClientIO as any)(window.location.origin, {
+      path: '/api/socket/io',
+      addTrailingSlash: false,
+    });
     socketInstance.on('connect', () => {
       setIsConnected(true);
     });

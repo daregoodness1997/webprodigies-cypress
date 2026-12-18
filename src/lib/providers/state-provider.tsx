@@ -317,7 +317,15 @@ const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) => {
 
   const folderId = useMemo(() => {
     const urlSegments = pathname?.split('/').filter(Boolean);
-    if (urlSegments && urlSegments.length > 2 && urlSegments[2] !== 'files') {
+    // Static routes such as /files and /goals share this position, so only
+    // treat real UUID segments as the active folder.
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (
+      urlSegments &&
+      urlSegments.length > 2 &&
+      uuidPattern.test(urlSegments[2])
+    ) {
       return urlSegments[2];
     }
   }, [pathname]);

@@ -1,9 +1,14 @@
 import { InferSelectModel } from 'drizzle-orm';
 import {
+  checklistItems,
   customers,
+  folderUploads,
   folders,
+  goals,
+  itemLinks,
   prices,
   products,
+  referenceItems,
   subscriptions,
   users,
   workspaces,
@@ -421,6 +426,14 @@ export type workspace = InferSelectModel<typeof workspaces>;
 export type User = InferSelectModel<typeof users>;
 export type Folder = InferSelectModel<typeof folders>;
 export type File = InferSelectModel<typeof files>;
+export type FolderUpload = InferSelectModel<typeof folderUploads>;
+export type Goal = InferSelectModel<typeof goals>;
+export type GoalPeriod = 'daily' | 'weekly' | 'monthly';
+export type ChecklistItem = InferSelectModel<typeof checklistItems>;
+export type ReferenceItem = InferSelectModel<typeof referenceItems>;
+export type LiteratureStatus = 'to_read' | 'reading' | 'reviewed';
+export type ItemLink = InferSelectModel<typeof itemLinks>;
+export type LinkItemType = 'file' | 'folder' | 'reference';
 export type Product = InferSelectModel<typeof products>;
 export type Price = InferSelectModel<typeof prices> & { products?: Product };
 export type Customer = InferSelectModel<typeof customers>;
