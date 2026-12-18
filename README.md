@@ -24,9 +24,12 @@ and Supabase data intact.
 Copy `.env.example` to `.env.local` and fill in your Supabase and database values.
 `NEXT_PUBLIC_SUPABASE_ATTACHMENTS_BUCKET` is optional and defaults to the
 `file-attachments` bucket (with a fallback to the existing `file-banners` bucket).
+When no storage bucket exists yet, attachments up to 2MB are embedded in the
+Supabase document payload so uploads still persist.
 
 Apply `migrations/storage_file_attachments.sql` in the Supabase SQL editor to create
-the attachments bucket and policies if it does not already exist.
+the app's storage buckets and policies (attachments, banners, avatars, workspace
+logos) for full Supabase Storage hosting.
 
 ## Development
 

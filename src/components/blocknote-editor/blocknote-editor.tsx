@@ -224,11 +224,15 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
       const path = `${workspaceId || 'workspace'}/${fileId}/${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}-${safeName}`;
-      const buckets = [
-        process.env.NEXT_PUBLIC_SUPABASE_ATTACHMENTS_BUCKET,
-        'file-attachments',
-        'file-banners',
-      ].filter(Boolean) as string[];
+      const buckets = Array.from(
+        new Set(
+          [
+            process.env.NEXT_PUBLIC_SUPABASE_ATTACHMENTS_BUCKET,
+            'file-attachments',
+            'file-banners',
+          ].filter(Boolean) as string[]
+        )
+      );
 
       for (const bucket of buckets) {
         const { error } = await supabase.storage
@@ -242,10 +246,46 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
           return supabase.storage.from(bucket).getPublicUrl(path).data
             .publicUrl;
         }
+
+        const errorDetails = `${(error as any)?.statusCode || ''} ${
+          (error as any)?.error || ''
+        } ${(error as any)?.message || ''}`;
+        const bucketMissing =
+          /bucket not found|no such bucket|\b404\b/i.test(errorDetails);
+        if (!bucketMissing) {
+          throw new Error(
+            (error as any)?.message ||
+              'Could not upload the file to Supabase Storage'
+          );
+        }
       }
-      throw new Error('Could not upload the file to Supabase Storage');
+
+      // If no storage bucket is configured yet, keep small attachments inside
+      // the Supabase document payload so uploads still persist safely.
+      const MAX_EMBEDDED_BYTES = 2 * 1024 * 1024;
+      if (file.size > MAX_EMBEDDED_BYTES) {
+        throw new Error(
+          'Attachments over 2MB require the Supabase file-attachments bucket. Run migrations/storage_file_attachments.sql.'
+        );
+      }
+
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read the file'));
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) {
+        throw new Error('Could not read the file');
+      }
+      toast({
+        title: 'File saved to Supabase',
+        description:
+          'Attachment storage bucket is not set up yet, so this file was embedded in the document. Run the storage migration for full file hosting.',
+      });
+      return dataUrl;
     },
-    [supabase, workspaceId, fileId]
+    [supabase, workspaceId, fileId, toast]
   );
 
   // Keep the shared app state in sync with the document fetched on the server.
