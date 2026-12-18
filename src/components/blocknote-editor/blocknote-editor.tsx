@@ -25,7 +25,7 @@ import Image from 'next/image';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import EmojiPicker from '../global/emoji-picker';
 import BannerUpload from '../banner-upload/banner-upload';
-import { Network, Pencil, XCircleIcon } from 'lucide-react';
+import { BookMarked, Network, Pencil, XCircleIcon } from 'lucide-react';
 import Link from 'next/link';
 import ItemConnections from '../links/item-connections';
 import { useSocket } from '@/lib/providers/socket-provider';
@@ -43,6 +43,11 @@ const BlockNoteSurface = dynamic(() => import('./blocknote-surface'), {
   ),
 });
 import { parseDocumentToBlocks } from '@/lib/workspace-content';
+import {
+  DocumentReference,
+  extractReferencesFromBlocks,
+  getReferencesSignature,
+} from '@/lib/document-references';
 import { useToast } from '../ui/use-toast';
 import ConfirmDialog from '../ui/confirm-dialog';
 
@@ -120,6 +125,29 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
     () => parseDocumentToBlocks(dirDetails?.data),
     [dirDetails]
   );
+
+  const initialReferences = useMemo(
+    () => extractReferencesFromBlocks(initialBlocks),
+    [initialBlocks]
+  );
+  const [documentReferences, setDocumentReferences] =
+    useState<DocumentReference[]>(initialReferences);
+  const referencesSignatureRef = useRef(
+    getReferencesSignature(initialReferences)
+  );
+
+  useEffect(() => {
+    referencesSignatureRef.current = getReferencesSignature(initialReferences);
+    setDocumentReferences(initialReferences);
+  }, [initialReferences]);
+
+  const handleReferencesChange = useCallback((blocks: any[]) => {
+    const nextReferences = extractReferencesFromBlocks(blocks);
+    const nextSignature = getReferencesSignature(nextReferences);
+    if (nextSignature === referencesSignatureRef.current) return;
+    referencesSignatureRef.current = nextSignature;
+    setDocumentReferences(nextReferences);
+  }, []);
 
   useEffect(() => {
     setEditingTitle(false);
@@ -807,10 +835,86 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
             key={fileId}
             initialContent={initialBlocks}
             onChange={handleContentChange}
+            onReferencesChange={handleReferencesChange}
             remoteChange={remoteChange}
             uploadFile={uploadFile}
             workspaceId={workspaceId}
           />
+          {documentReferences.length > 0 && (
+            <section
+              aria-labelledby="document-citations-heading"
+              className="border-t border-line/70 bg-surface-muted/30 px-5 py-4 sm:px-8"
+            >
+              <div className="flex items-center gap-2">
+                <BookMarked className="h-3.5 w-3.5 shrink-0 text-brand-deep" />
+                <h2
+                  id="document-citations-heading"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  Citations
+                </h2>
+                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted-foreground">
+                  {documentReferences.length}
+                </span>
+              </div>
+              <ol className="mt-3 space-y-2.5">
+                {documentReferences.map((reference, index) => {
+                  const byline = [reference.authors, reference.year]
+                    .filter(Boolean)
+                    .join(' · ');
+                  const externalUrl =
+                    reference.url ||
+                    (reference.doi
+                      ? `https://doi.org/${reference.doi.replace(
+                          /^https?:\/\/(dx\.)?doi\.org\//i,
+                          ''
+                        )}`
+                      : '');
+                  return (
+                    <li
+                      key={reference.key}
+                      className="flex items-start gap-2.5 text-[12.5px] leading-relaxed"
+                    >
+                      <span className="mt-px w-6 shrink-0 text-right font-mono text-[11px] font-semibold text-muted-foreground">
+                        [{index + 1}]
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        {reference.href ? (
+                          <a
+                            href={reference.href}
+                            className="break-words font-medium text-ink underline decoration-line underline-offset-2 transition-colors hover:text-brand-deep hover:decoration-brand/50"
+                          >
+                            {reference.title}
+                          </a>
+                        ) : (
+                          <span className="break-words font-medium text-ink">
+                            {reference.title}
+                          </span>
+                        )}
+                        {byline ? (
+                          <span className="block break-words text-[11.5px] text-muted-foreground">
+                            {byline}
+                          </span>
+                        ) : null}
+                        {externalUrl ? (
+                          <a
+                            href={externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-0.5 inline-block max-w-full truncate text-[11px] text-muted-foreground underline decoration-line/70 underline-offset-2 transition-colors hover:text-brand-deep"
+                          >
+                            {reference.doi
+                              ? `doi:${reference.doi}`
+                              : reference.url}
+                          </a>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
         </div>
 
         {(dirType === 'file' || dirType === 'folder') && workspaceId && (

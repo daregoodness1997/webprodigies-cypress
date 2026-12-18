@@ -18,6 +18,7 @@ import { getWorkspaceUploads } from '@/lib/supabase/uploads';
 interface BlockNoteSurfaceProps {
   initialContent: any[];
   onChange: (blocks: any[]) => void;
+  onReferencesChange?: (blocks: any[]) => void;
   remoteChange?: { blocks: any[]; token: number } | null;
   uploadFile?: (file: File) => Promise<string | Record<string, any>>;
   workspaceId?: string;
@@ -46,6 +47,7 @@ const editorSchema = BlockNoteSchema.create().extend({
 const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
   initialContent,
   onChange,
+  onReferencesChange,
   remoteChange,
   uploadFile,
   workspaceId,
@@ -53,6 +55,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
   const { resolvedTheme } = useTheme();
   const applyingRemoteRef = useRef(false);
   const onChangeRef = useRef(onChange);
+  const onReferencesChangeRef = useRef(onReferencesChange);
   const mentionItemsRef = useRef<{
     workspaceId: string;
     items: MentionItem[];
@@ -61,6 +64,10 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  useEffect(() => {
+    onReferencesChangeRef.current = onReferencesChange;
+  }, [onReferencesChange]);
 
   const editor = useCreateBlockNote({
     schema: editorSchema,
@@ -80,6 +87,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
           ? remoteChange.blocks
           : [{ type: 'paragraph', content: [] }]
       );
+      onReferencesChangeRef.current?.(editor.document);
     } catch (error) {
       console.error('Could not apply remote changes', error);
     }
@@ -340,6 +348,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
       tableHandles
       emojiPicker
       onChange={() => {
+        onReferencesChangeRef.current?.(editor.document);
         if (applyingRemoteRef.current) return;
         onChangeRef.current(editor.document);
       }}
