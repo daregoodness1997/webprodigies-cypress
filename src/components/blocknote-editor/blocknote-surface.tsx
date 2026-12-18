@@ -1,11 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef } from 'react';
-import {
-  BlockNoteSchema,
-  filterSuggestionItems,
-  insertOrUpdateBlock,
-} from '@blocknote/core';
+import { BlockNoteSchema, filterSuggestionItems } from '@blocknote/core';
 import { BlockNoteView } from '@blocknote/mantine';
 import {
   DefaultReactSuggestionItem,
@@ -16,7 +12,6 @@ import {
 import '@blocknote/mantine/style.css';
 import { useTheme } from 'next-themes';
 import { referenceMentionSpec } from './reference-mention';
-import { createReferenceBlockSpec } from './reference-block';
 import { getWorkspaceLinkTargets } from '@/lib/supabase/links';
 import { getWorkspaceUploads } from '@/lib/supabase/uploads';
 
@@ -43,9 +38,6 @@ type MentionItem = {
 };
 
 const editorSchema = BlockNoteSchema.create().extend({
-  blockSpecs: {
-    referenceBlock: createReferenceBlockSpec(),
-  },
   inlineContentSpecs: {
     referenceMention: referenceMentionSpec,
   },
@@ -203,15 +195,21 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
             </span>
           ),
           onItemClick: () => {
+            const isReference = item.itemType === 'reference';
             editor.insertInlineContent([
               {
                 type: 'referenceMention',
                 props: {
+                  workspaceId: workspaceId || '',
                   itemType: item.itemType,
                   itemId: item.itemId,
                   title: item.title,
                   icon: item.icon,
                   href: item.href,
+                  authors: isReference ? item.authors || '' : '',
+                  year: isReference ? item.year || '' : '',
+                  url: isReference ? item.url || '' : '',
+                  doi: isReference ? item.doi || '' : '',
                 },
               } as any,
               ' ',
@@ -223,20 +221,35 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
     [editor, loadMentionItems, workspaceId]
   );
 
-  const insertReferenceBlock = useCallback(
+  const insertReferenceToken = useCallback(
     (props: {
       workspaceId: string;
-      referenceId?: string;
+      itemId?: string;
       title?: string;
       authors?: string;
       year?: string;
       url?: string;
       doi?: string;
+      href?: string;
     }) => {
-      insertOrUpdateBlock(editor, {
-        type: 'referenceBlock',
-        props,
-      } as any);
+      editor.insertInlineContent([
+        {
+          type: 'referenceMention',
+          props: {
+            workspaceId: props.workspaceId,
+            itemType: 'reference',
+            itemId: props.itemId || '',
+            title: props.title || '',
+            icon: '📚',
+            href: props.href || '',
+            authors: props.authors || '',
+            year: props.year || '',
+            url: props.url || '',
+            doi: props.doi || '',
+          },
+        } as any,
+        ' ',
+      ]);
     },
     [editor]
   );
@@ -248,7 +261,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
       const referenceItems: DefaultReactSuggestionItem[] = [
         {
           title: 'Reference',
-          subtext: 'Insert a reference card from your workspace',
+          subtext: 'Insert a reference token from your workspace',
           aliases: ['reference', 'ref', 'citation', 'cite', 'bibliography'],
           group: 'References',
           icon: (
@@ -257,7 +270,8 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
             </span>
           ),
           onItemClick: () => {
-            insertReferenceBlock({ workspaceId: workspaceId || '' });
+            if (!workspaceId) return;
+            insertReferenceToken({ workspaceId });
             editor.focus();
           },
         },
@@ -276,7 +290,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
                 title: item.title,
                 subtext: item.subtitle,
                 aliases,
-                group: 'Reference cards',
+                group: 'References',
                 icon: (
                   <span
                     className="text-[15px] leading-none"
@@ -286,14 +300,15 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
                   </span>
                 ),
                 onItemClick: () => {
-                  insertReferenceBlock({
+                  insertReferenceToken({
                     workspaceId,
-                    referenceId: item.itemId,
+                    itemId: item.itemId,
                     title: item.title,
                     authors: item.authors || '',
                     year: item.year || '',
                     url: item.url || '',
                     doi: item.doi || '',
+                    href: item.href,
                   });
                   editor.focus();
                 },
@@ -309,7 +324,7 @@ const BlockNoteSurface: React.FC<BlockNoteSurfaceProps> = ({
         ...filterSuggestionItems(referenceItems, query),
       ];
     },
-    [editor, insertReferenceBlock, loadMentionItems, workspaceId]
+    [editor, insertReferenceToken, loadMentionItems, workspaceId]
   );
 
   return (

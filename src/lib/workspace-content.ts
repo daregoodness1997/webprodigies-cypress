@@ -170,10 +170,87 @@ const editorJsToBlocks = (blocks: any[]): AnyBlock[] => {
   return result.length ? result : [emptyBlock()];
 };
 
+const referenceExternalHref = (props: Record<string, any>) => {
+  const url = typeof props.url === 'string' ? props.url.trim() : '';
+  if (url) return url;
+  const doi =
+    typeof props.doi === 'string'
+      ? props.doi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+      : '';
+  if (doi) return `https://doi.org/${doi}`;
+  const workspaceId =
+    typeof props.workspaceId === 'string' ? props.workspaceId.trim() : '';
+  const referenceId =
+    typeof props.referenceId === 'string'
+      ? props.referenceId.trim()
+      : typeof props.itemId === 'string'
+      ? props.itemId.trim()
+      : '';
+  if (referenceId)
+    return `/dashboard/${workspaceId}/references#reference-${referenceId}`;
+  if (workspaceId) return `/dashboard/${workspaceId}/references`;
+  return '';
+};
+
+/**
+ * Older notes stored references as a standalone `referenceBlock` block. The
+ * editor now represents references as inline mention tokens, so legacy blocks
+ * are converted to a paragraph containing a reference token (an inline picker
+ * when the block was never filled in).
+ */
+const convertLegacyBlock = (block: AnyBlock): AnyBlock => {
+  if (block.type === 'referenceBlock') {
+    const props = (block.props || {}) as Record<string, any>;
+    const href =
+      typeof props.href === 'string' && props.href.trim()
+        ? props.href.trim()
+        : referenceExternalHref(props);
+    return {
+      type: 'paragraph',
+      props: { textAlignment: 'left' },
+      content: [
+        {
+          type: 'referenceMention',
+          props: {
+            workspaceId:
+              typeof props.workspaceId === 'string' ? props.workspaceId : '',
+            itemType: 'reference',
+            itemId:
+              typeof props.referenceId === 'string'
+                ? props.referenceId
+                : typeof props.itemId === 'string'
+                ? props.itemId
+                : '',
+            title: typeof props.title === 'string' ? props.title : '',
+            icon: '📚',
+            href,
+            authors: typeof props.authors === 'string' ? props.authors : '',
+            year: typeof props.year === 'string' ? props.year : '',
+            url: typeof props.url === 'string' ? props.url : '',
+            doi: typeof props.doi === 'string' ? props.doi : '',
+          },
+        },
+      ],
+      children: [],
+    };
+  }
+
+  if (Array.isArray(block.children) && block.children.length) {
+    return {
+      ...block,
+      children: block.children.map(convertLegacyBlock),
+    };
+  }
+  return block;
+};
+
 const normalizeBlockArray = (value: any[]): AnyBlock[] => {
-  const filtered = value.filter(
-    (block) => block && typeof block === 'object' && typeof block.type === 'string'
-  );
+  const filtered = value
+    .filter(
+      (block) =>
+        block && typeof block === 'object' && typeof block.type === 'string'
+    )
+    .map(convertLegacyBlock);
   return filtered.length ? filtered : [emptyBlock()];
 };
 
