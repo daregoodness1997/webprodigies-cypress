@@ -199,6 +199,22 @@ export const getFiles = async (folderId: string) => {
   }
 };
 
+export const getWorkspaceFiles = async (workspaceId: string) => {
+  const isValid = validate(workspaceId);
+  if (!isValid) return { data: [] as File[], error: 'Error' };
+  try {
+    const results = (await db
+      .select()
+      .from(files)
+      .orderBy(files.createdAt)
+      .where(eq(files.workspaceId, workspaceId))) as File[];
+    return { data: results, error: null };
+  } catch (error) {
+    console.log(error);
+    return { data: [] as File[], error: 'Error' };
+  }
+};
+
 export const addCollaborators = async (users: User[], workspaceId: string) => {
   const response = users.forEach(async (user: User) => {
     const userExists = await db.query.collaborators.findFirst({

@@ -21,15 +21,7 @@ const DashboardPage = async () => {
 
   if (!workspace)
     return (
-      <div
-        className="bg-background
-        h-screen
-        w-screen
-        flex
-        justify-center
-        items-center
-  "
-      >
+      <div className="flex min-h-screen w-full items-center justify-center bg-canvas">
         <DashboardSetup user={user} />
       </div>
     );

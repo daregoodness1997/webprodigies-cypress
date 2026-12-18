@@ -11,19 +11,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { zodResolver } from '@hookform/resolvers/zod';
 import clsx from 'clsx';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import Logo from '../../../../public/cypresslogo.svg';
 import Loader from '@/components/global/Loader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { MailCheck } from 'lucide-react';
 import { FormSchema } from '@/lib/types';
 import { actionSignUpUser } from '@/lib/server-actions/auth-actions';
+import CypressDiamondIcon from '@/components/icons/cypressDiamongIcon';
 
 const SignUpFormSchema = z
   .object({
@@ -55,10 +54,9 @@ const Signup = () => {
 
   const confirmationAndErrorStyles = useMemo(
     () =>
-      clsx('bg-primary', {
-        'bg-red-500/10': codeExchangeError,
-        'border-red-500/50': codeExchangeError,
-        'text-red-700': codeExchangeError,
+      clsx('border-brand/20 bg-brand/5 text-ink', {
+        'border-destructive/30 bg-destructive/[0.06] text-destructive':
+          codeExchangeError,
       }),
     [codeExchangeError]
   );
@@ -87,37 +85,21 @@ const Signup = () => {
           if (submitError) setSubmitError('');
         }}
         onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full sm:justify-center sm:w-[400px]
-        space-y-6 flex
-        flex-col
-        "
+        className="flex w-full flex-col space-y-5"
       >
         <Link
           href="/"
-          className="
-          w-full
-          flex
-          justify-left
-          items-center"
+          className="flex w-full items-center gap-2.5"
         >
-          <Image
-            src={Logo}
-            alt="cypress Logo"
-            width={50}
-            height={50}
-          />
-          <span
-            className="font-semibold
-          dark:text-white text-4xl first-letter:ml-2"
-          >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand shadow-sm [&_svg_path]:fill-white">
+            <CypressDiamondIcon className="h-5 w-5" />
+          </span>
+          <span className="text-2xl font-bold tracking-tight text-ink">
             cypress.
           </span>
         </Link>
-        <FormDescription
-          className="
-        text-foreground/60"
-        >
-          An all-In-One Collaboration and Productivity Platform
+        <FormDescription className="text-[13px] leading-relaxed text-muted-foreground">
+          An all-in-One Collaboration and Productivity Platform
         </FormDescription>
         {!confirmation && !codeExchangeError && (
           <>
@@ -174,7 +156,8 @@ const Signup = () => {
             />
             <Button
               type="submit"
-              className="w-full p-6"
+              className="w-full"
+              size="lg"
               disabled={isLoading}
             >
               {!isLoading ? 'Create Account' : <Loader />}
@@ -183,11 +166,11 @@ const Signup = () => {
         )}
 
         {submitError && <FormMessage>{submitError}</FormMessage>}
-        <span className="self-container">
+        <span className="text-center text-[13px] text-muted-foreground">
           Already have an account?{' '}
           <Link
             href="/login"
-            className="text-primary"
+            className="font-medium text-brand-deep hover:underline"
           >
             Login
           </Link>

@@ -505,246 +505,151 @@ const QuillEditor: React.FC<QuillEditorProps> = ({
   }, [fileId, quill, supabase, user]);
 
   return (
-    <>
-      <div className="relative">
-        {details.inTrash && (
-          <article
-            className="py-2 
-          z-40 
-          bg-[#EB5757] 
-          flex  
-          md:flex-row 
-          flex-col 
-          justify-center 
-          items-center 
-          gap-4 
-          flex-wrap"
-          >
-            <div
-              className="flex 
-            flex-col 
-            md:flex-row 
-            gap-2 
-            justify-center 
-            items-center"
+    <div className="relative">
+      {details.inTrash && (
+        <article className="z-40 flex flex-col flex-wrap items-center justify-center gap-3 border-b border-destructive/20 bg-destructive/[0.06] px-5 py-2.5 md:flex-row">
+          <div className="flex flex-col items-center justify-center gap-2 md:flex-row">
+            <span className="text-[13px] font-medium text-destructive">
+              This {dirType} is in the trash.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 border-destructive/30 bg-transparent px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={restoreFileHandler}
             >
-              <span className="text-white">
-                This {dirType} is in the trash.
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-transparent
-                border-white
-                text-white
-                hover:bg-white
-                hover:text-[#EB5757]
-                "
-                onClick={restoreFileHandler}
-              >
-                Restore
-              </Button>
+              Restore
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 border-destructive/30 bg-transparent px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={deleteFileHandler}
+            >
+              Delete
+            </Button>
+          </div>
+          <span className="text-xs text-destructive/80">{details.inTrash}</span>
+        </article>
+      )}
 
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-transparent
-                border-white
-                text-white
-                hover:bg-white
-                hover:text-[#EB5757]
-                "
-                onClick={deleteFileHandler}
-              >
-                Delete
-              </Button>
+      {details.bannerUrl && (
+        <div className="mx-auto mt-6 h-44 w-[calc(100%-2.5rem)] max-w-[860px] overflow-hidden rounded-2xl border border-line lg:h-48">
+          <div className="relative h-full w-full">
+            <Image
+              src={
+                supabase.storage
+                  .from('file-banners')
+                  .getPublicUrl(details.bannerUrl).data.publicUrl
+              }
+              fill
+              className="object-cover"
+              alt="Banner Image"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto w-full max-w-[860px] px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <div className="shrink-0">
+              <EmojiPicker getValue={iconOnChange}>
+                <span className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface-muted text-2xl shadow-pill transition-colors hover:bg-ink/5">
+                  {details.iconId}
+                </span>
+              </EmojiPicker>
             </div>
-            <span className="text-sm text-white">{details.inTrash}</span>
-          </article>
-        )}
-        <div
-          className="flex 
-        flex-col-reverse 
-        sm:flex-row 
-        sm:justify-between 
-        justify-center 
-        sm:items-center 
-        sm:p-2 
-        p-8"
-        >
-          <div>{breadCrumbs}</div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center justify-center h-10">
-              {collaborators?.map((collaborator) => (
-                <TooltipProvider key={collaborator.id}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Avatar
-                        className="
-                    -ml-3 
-                    bg-background 
-                    border-2 
-                    flex 
-                    items-center 
-                    justify-center 
-                    border-white 
-                    h-8 
-                    w-8 
-                    rounded-full
-                    "
-                      >
-                        <AvatarImage
-                          src={
-                            collaborator.avatarUrl ? collaborator.avatarUrl : ''
-                          }
-                          className="rounded-full"
-                        />
-                        <AvatarFallback>
-                          {collaborator.email.substring(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    </TooltipTrigger>
-                    <TooltipContent>{collaborator.email}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ))}
+            <div className="min-w-0 space-y-1">
+              <span className="inline-flex items-center rounded-full bg-ink/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {dirType}
+              </span>
+              <h1 className="break-words text-2xl font-bold leading-tight tracking-tight text-ink sm:text-[30px]">
+                {details.title}
+              </h1>
             </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {collaborators.length > 0 && (
+              <div className="flex h-8 items-center justify-center">
+                {collaborators.map((collaborator) => (
+                  <TooltipProvider key={collaborator.id}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Avatar className="-ml-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-surface bg-ink/[0.06]">
+                          <AvatarImage
+                            src={
+                              collaborator.avatarUrl
+                                ? collaborator.avatarUrl
+                                : ''
+                            }
+                            className="rounded-full"
+                          />
+                          <AvatarFallback className="text-[11px] font-semibold">
+                            {collaborator.email
+                              .substring(0, 2)
+                              .toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </TooltipTrigger>
+                      <TooltipContent>{collaborator.email}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ))}
+              </div>
+            )}
             {saving ? (
               <Badge
                 variant="secondary"
-                className="bg-orange-600 top-4
-                text-white
-                right-4
-                z-50
-                "
+                className="border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300"
               >
                 Saving...
               </Badge>
             ) : (
               <Badge
                 variant="secondary"
-                className="bg-emerald-600 
-                top-4
-              text-white
-              right-4
-              z-50
-              "
+                className="border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
               >
                 Saved
               </Badge>
             )}
           </div>
         </div>
-      </div>
-      {details.bannerUrl && (
-        <div className="relative w-full h-[200px]">
-          <Image
-            src={
-              supabase.storage
-                .from('file-banners')
-                .getPublicUrl(details.bannerUrl).data.publicUrl
-            }
-            fill
-            className="w-full md:h-48
-            h-20
-            object-cover"
-            alt="Banner Image"
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <BannerUpload
+            id={fileId}
+            dirType={dirType}
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+          >
+            {details.bannerUrl ? 'Update banner' : 'Add banner'}
+          </BannerUpload>
+          {details.bannerUrl && (
+            <Button
+              disabled={deletingBanner}
+              onClick={deleteBanner}
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground"
+            >
+              <XCircleIcon size={14} />
+              <span className="whitespace-nowrap font-normal">
+                Remove banner
+              </span>
+            </Button>
+          )}
+        </div>
+
+        <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-pill">
+          <div
+            id="container"
+            ref={wrapperRef}
+            className="[&_.ql-editor]:min-h-[55vh] [&_.ql-editor]:px-5 [&_.ql-editor]:py-5 [&_.ql-editor]:text-[15px] [&_.ql-editor]:leading-relaxed [&_.ql-editor]:text-ink sm:[&_.ql-editor]:px-8 sm:[&_.ql-editor]:py-7"
           />
         </div>
-      )}
-      <div
-        className="flex 
-        justify-center
-        items-center
-        flex-col
-        mt-2
-        relative
-      "
-      >
-        <div
-          className="w-full 
-        self-center 
-        max-w-[800px] 
-        flex 
-        flex-col
-         px-7 
-         lg:my-8"
-        >
-          <div className="text-[80px]">
-            <EmojiPicker getValue={iconOnChange}>
-              <div
-                className="w-[100px]
-                cursor-pointer
-                transition-colors
-                h-[100px]
-                flex
-                items-center
-                justify-center
-                hover:bg-muted
-                rounded-xl"
-              >
-                {details.iconId}
-              </div>
-            </EmojiPicker>
-          </div>
-          <div className="flex ">
-            <BannerUpload
-              id={fileId}
-              dirType={dirType}
-              className="mt-2
-              text-sm
-              text-muted-foreground
-              p-2
-              hover:text-card-foreground
-              transition-all
-              rounded-md"
-            >
-              {details.bannerUrl ? 'Update Banner' : 'Add Banner'}
-            </BannerUpload>
-            {details.bannerUrl && (
-              <Button
-                disabled={deletingBanner}
-                onClick={deleteBanner}
-                variant="ghost"
-                className="gap-2 hover:bg-background
-                flex
-                item-center
-                justify-center
-                mt-2
-                text-sm
-                text-muted-foreground
-                w-36
-                p-2
-                rounded-md"
-              >
-                <XCircleIcon size={16} />
-                <span className="whitespace-nowrap font-normal">
-                  Remove Banner
-                </span>
-              </Button>
-            )}
-          </div>
-          <span
-            className="
-            text-muted-foreground
-            text-3xl
-            font-bold
-            h-9
-          "
-          >
-            {details.title}
-          </span>
-          <span className="text-muted-foreground text-sm">
-            {dirType.toUpperCase()}
-          </span>
-        </div>
-        <div
-          id="container"
-          className="max-w-[800px]"
-          ref={wrapperRef}
-        ></div>
       </div>
-    </>
+    </div>
   );
 };
 

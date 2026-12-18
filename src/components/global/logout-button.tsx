@@ -5,12 +5,14 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { useRouter } from 'next/navigation';
 import React from 'react';
 import { Button } from '../ui/button';
+import { cn } from '@/lib/utils';
 
 interface LogoutButtonProps {
   children: React.ReactNode;
+  className?: string;
 }
 
-const LogoutButton: React.FC<LogoutButtonProps> = ({ children }) => {
+const LogoutButton: React.FC<LogoutButtonProps> = ({ children, className }) => {
   const { user } = useSupabaseUser();
   const { dispatch } = useAppState();
   const router = useRouter();
@@ -24,8 +26,10 @@ const LogoutButton: React.FC<LogoutButtonProps> = ({ children }) => {
     <Button
       variant="ghost"
       size="icon"
-      className="p-0"
+      className={cn('p-0', className)}
       onClick={logout}
+      title="Sign out"
+      aria-label="Sign out"
     >
       {children}
     </Button>

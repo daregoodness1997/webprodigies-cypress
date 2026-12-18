@@ -28,16 +28,13 @@ const CustomDialogTrigger: React.FC<CustomDialogTriggerProps> = ({
     <Dialog>
       <DialogTrigger className={clsx('', className)}>{children}</DialogTrigger>
       <DialogContent
-        className="h-screen
-        block
-        sm:h-[440px]
-        overflow-scroll
-        w-full
-      "
+        className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-[520px]"
       >
         <DialogHeader>
           <DialogTitle>{header}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description ? (
+            <DialogDescription>{description}</DialogDescription>
+          ) : null}
         </DialogHeader>
         {content}
       </DialogContent>

@@ -96,10 +96,10 @@ const BannerUploadForm: React.FC<BannerUploadFormProps> = ({ dirType, id }) => {
   return (
     <form
       onSubmit={handleSubmit(onSubmitHandler)}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
       <Label
-        className="text-sm text-muted-foreground"
+        className="text-xs font-medium text-muted-foreground"
         htmlFor="bannerImage"
       >
         Banner Image
@@ -111,12 +111,13 @@ const BannerUploadForm: React.FC<BannerUploadFormProps> = ({ dirType, id }) => {
         disabled={isUploading}
         {...register('banner', { required: 'Banner Image is required' })}
       />
-      <small className="text-red-600">
+      <small className="text-xs text-destructive">
         {errors.banner?.message?.toString()}
       </small>
       <Button
         disabled={isUploading}
         type="submit"
+        className="w-full"
       >
         {!isUploading ? 'Upload Banner' : <Loader />}
       </Button>

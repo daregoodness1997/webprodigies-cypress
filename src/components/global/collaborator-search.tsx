@@ -10,13 +10,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { Label } from '../ui/label';
 import { Search } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Button } from '../ui/button';
-import { getUsersFromSearch } from '@/lib/supabase/queries';
 
 interface CollaboratorSearchProps {
   existingCollaborators: User[] | [];
@@ -39,8 +37,6 @@ const CollaboratorSearch: React.FC<CollaboratorSearchProps> = ({
     };
   }, []);
 
-  const getUserData = ()=>{}
-
   const onChangeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (timerRef) clearTimeout(timerRef.current);
     // timerRef.current = setTimeout(async () => {
@@ -56,38 +52,26 @@ const CollaboratorSearch: React.FC<CollaboratorSearchProps> = ({
   return (
     <Sheet>
       <SheetTrigger className="w-full">{children}</SheetTrigger>
-      <SheetContent className="w-[400px] sm:w-[540px]">
-        <SheetHeader>
-          <SheetTitle>Search Collaborator</SheetTitle>
-          <SheetDescription>
-            <p className="text-sm text-muted-foreground">
-              You can also remove collaborators after adding them from the
-              settings tab.
-            </p>
+      <SheetContent className="flex w-[400px] flex-col border-l border-line p-5 sm:w-[540px]">
+        <SheetHeader className="space-y-1.5">
+          <SheetTitle>Search collaborator</SheetTitle>
+          <SheetDescription className="text-[13px] leading-relaxed">
+            You can also remove collaborators after adding them from the
+            settings tab.
           </SheetDescription>
         </SheetHeader>
-        <div
-          className="flex justify-center
-          items-center
-          gap-2
-          mt-2
-        "
-        >
-          <Search />
+
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
           <Input
             name="name"
-            className="dark:bg-background"
-            placeholder="Email"
+            className="pl-9"
+            placeholder="Search by email"
             onChange={onChangeHandler}
           />
         </div>
-        <ScrollArea
-          className="mt-6
-          overflow-y-scroll
-          w-full
-          rounded-md
-        "
-        >
+
+        <ScrollArea className="mt-4 min-h-0 flex-1 rounded-xl border border-line/80">
           {searchResults
             .filter(
               (result) =>
@@ -99,27 +83,21 @@ const CollaboratorSearch: React.FC<CollaboratorSearchProps> = ({
             .map((user) => (
               <div
                 key={user.id}
-                className=" p-4 flex justify-between items-center"
+                className="flex items-center justify-between gap-3 border-b border-line/60 p-3 last:border-b-0"
               >
-                <div className="flex gap-4 items-center">
-                  <Avatar className="w-8 h-8">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar className="h-8 w-8">
                     <AvatarImage src="/avatars/7.png" />
-                    <AvatarFallback>CP</AvatarFallback>
+                    <AvatarFallback className="text-[10px]">CP</AvatarFallback>
                   </Avatar>
-                  <div
-                    className="text-sm 
-                  gap-2 
-                  overflow-hidden 
-                  overflow-ellipsis 
-                  w-[180px] 
-                  text-muted-foreground
-                  "
-                  >
+                  <span className="truncate text-[13px] text-muted-foreground">
                     {user.email}
-                  </div>
+                  </span>
                 </div>
                 <Button
-                  variant="secondary"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
                   onClick={() => addCollaborator(user)}
                 >
                   Add

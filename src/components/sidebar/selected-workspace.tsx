@@ -8,11 +8,13 @@ import React, { useEffect, useState } from 'react';
 interface SelectedWorkspaceProps {
   workspace: workspace;
   onClick?: (option: workspace) => void;
+  compact?: boolean;
 }
 
 const SelectedWorkspace: React.FC<SelectedWorkspaceProps> = ({
   workspace,
   onClick,
+  compact = false,
 }) => {
   const supabase = createClientComponentClient();
   const [workspaceLogo, setWorkspaceLogo] = useState('/cypresslogo.svg');
@@ -30,36 +32,29 @@ const SelectedWorkspace: React.FC<SelectedWorkspaceProps> = ({
       onClick={() => {
         if (onClick) onClick(workspace);
       }}
-      className="flex 
-      rounded-md 
-      hover:bg-muted 
-      transition-all 
-      flex-row 
-      p-2 
-      gap-4 
-      justify-center 
-      cursor-pointer 
-      items-center 
-      my-2"
+      title={workspace.title}
+      className={`flex w-full items-center rounded-xl transition-colors hover:bg-ink/5 ${
+        compact ? 'justify-center p-1.5' : 'gap-2.5 px-2 py-2'
+      }`}
     >
-      <Image
-        src={workspaceLogo}
-        alt="workspace logo"
-        width={26}
-        height={26}
-        objectFit="cover"
-      />
-      <div className="flex flex-col">
-        <p
-          className="text-lg 
-        w-[170px] 
-        overflow-hidden 
-        overflow-ellipsis 
-        whitespace-nowrap"
-        >
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface text-sm">
+        {workspace.logo ? (
+          <Image
+            src={workspaceLogo}
+            alt={`${workspace.title} logo`}
+            width={24}
+            height={24}
+            className="h-6 w-6 object-cover"
+          />
+        ) : (
+          <span>{workspace.iconId || '💼'}</span>
+        )}
+      </span>
+      {!compact && (
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
           {workspace.title}
-        </p>
-      </div>
+        </span>
+      )}
     </Link>
   );
 };

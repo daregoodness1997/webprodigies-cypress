@@ -70,36 +70,29 @@ const WorkspaceCreator = () => {
   };
 
   return (
-    <div className="flex gap-4 flex-col">
-      <div>
+    <div className="flex flex-col gap-4">
+      <div className="space-y-1.5">
         <Label
           htmlFor="name"
-          className="text-sm text-muted-foreground"
+          className="text-xs font-medium text-muted-foreground"
         >
           Name
         </Label>
-        <div
-          className="flex 
-        justify-center 
-        items-center 
-        gap-2
-        "
-        >
-          <Input
-            name="name"
-            value={title}
-            placeholder="Workspace Name"
-            onChange={(e) => {
-              setTitle(e.target.value);
-            }}
-          />
-        </div>
+        <Input
+          id="name"
+          name="name"
+          value={title}
+          placeholder="Workspace Name"
+          onChange={(e) => {
+            setTitle(e.target.value);
+          }}
+        />
       </div>
-      <>
+
+      <div className="space-y-1.5">
         <Label
           htmlFor="permissions"
-          className="text-sm
-          text-muted-foreground"
+          className="text-xs font-medium text-muted-foreground"
         >
           Permission
         </Label>
@@ -109,24 +102,22 @@ const WorkspaceCreator = () => {
           }}
           defaultValue={permissions}
         >
-          <SelectTrigger className="w-full h-26 -mt-3">
+          <SelectTrigger
+            id="permissions"
+            className="w-full"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectItem value="private">
-                <div
-                  className="p-2
-                  flex
-                  gap-4
-                  justify-center
-                  items-center
-                "
-                >
-                  <Lock />
-                  <article className="text-left flex flex-col">
-                    <span>Private</span>
-                    <p>
+                <div className="flex items-start gap-2.5 py-0.5">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                  <article className="flex flex-col text-left">
+                    <span className="text-[13px] font-medium text-ink">
+                      Private
+                    </span>
+                    <p className="text-[12px] leading-snug text-muted-foreground">
                       Your workspace is private to you. You can choose to share
                       it later.
                     </p>
@@ -134,20 +125,25 @@ const WorkspaceCreator = () => {
                 </div>
               </SelectItem>
               <SelectItem value="shared">
-                <div className="p-2 flex gap-4 justify-center items-center">
-                  <Share></Share>
-                  <article className="text-left flex flex-col">
-                    <span>Shared</span>
-                    <span>You can invite collaborators.</span>
+                <div className="flex items-start gap-2.5 py-0.5">
+                  <Share className="mt-0.5 h-4 w-4 shrink-0" />
+                  <article className="flex flex-col text-left">
+                    <span className="text-[13px] font-medium text-ink">
+                      Shared
+                    </span>
+                    <span className="text-[12px] leading-snug text-muted-foreground">
+                      You can invite collaborators.
+                    </span>
                   </article>
                 </div>
               </SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
-      </>
+      </div>
+
       {permissions === 'shared' && (
-        <div>
+        <div className="space-y-2">
           <CollaboratorSearch
             existingCollaborators={collaborators}
             getCollaborator={(user) => {
@@ -156,54 +152,41 @@ const WorkspaceCreator = () => {
           >
             <Button
               type="button"
-              className="text-sm mt-4"
+              variant="outline"
+              size="sm"
+              className="w-full justify-center"
             >
-              <Plus />
+              <Plus className="h-3.5 w-3.5" />
               Add Collaborators
             </Button>
           </CollaboratorSearch>
-          <div className="mt-4">
-            <span className="text-sm text-muted-foreground">
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">
               Collaborators {collaborators.length || ''}
             </span>
-            <ScrollArea
-              className="
-            h-[120px]
-            overflow-y-scroll
-            w-full
-            rounded-md
-            border
-            border-muted-foreground/20"
-            >
+            <ScrollArea className="h-[120px] w-full rounded-xl border border-line bg-surface-muted/50">
               {collaborators.length ? (
                 collaborators.map((c) => (
                   <div
-                    className="p-4 flex
-                      justify-between
-                      items-center
-                "
+                    className="flex items-center justify-between gap-2 border-b border-line/60 px-3 py-2 last:border-b-0"
                     key={c.id}
                   >
-                    <div className="flex gap-4 items-center">
-                      <Avatar>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar className="h-7 w-7">
                         <AvatarImage src="/avatars/7.png" />
-                        <AvatarFallback>PJ</AvatarFallback>
+                        <AvatarFallback className="text-[10px]">
+                          {c.email?.slice(0, 2).toUpperCase() || 'PJ'}
+                        </AvatarFallback>
                       </Avatar>
-                      <div
-                        className="text-sm 
-                          gap-2
-                          text-muted-foreground
-                          overflow-hidden
-                          overflow-ellipsis
-                          sm:w-[300px]
-                          w-[140px]
-                        "
-                      >
+                      <span className="truncate text-[12.5px] text-muted-foreground">
                         {c.email}
-                      </div>
+                      </span>
                     </div>
                     <Button
-                      variant="secondary"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-destructive"
                       onClick={() => removeCollaborator(c)}
                     >
                       Remove
@@ -211,17 +194,8 @@ const WorkspaceCreator = () => {
                   </div>
                 ))
               ) : (
-                <div
-                  className="absolute
-                  right-0 left-0
-                  top-0
-                  bottom-0
-                  flex
-                  justify-center
-                  items-center
-                "
-                >
-                  <span className="text-muted-foreground text-sm">
+                <div className="flex h-full items-center justify-center px-3">
+                  <span className="text-xs text-muted-foreground">
                     You have no collaborators
                   </span>
                 </div>
@@ -230,6 +204,7 @@ const WorkspaceCreator = () => {
           </div>
         </div>
       )}
+
       <Button
         type="button"
         disabled={
@@ -237,10 +212,10 @@ const WorkspaceCreator = () => {
           (permissions === 'shared' && collaborators.length === 0) ||
           isLoading
         }
-        variant={'secondary'}
+        className="w-full"
         onClick={createItem}
       >
-        Create
+        Create workspace
       </Button>
     </div>
   );

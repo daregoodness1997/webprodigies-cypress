@@ -6,7 +6,7 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = async ({ children }) => {
-  return <main className="flex over-hidden h-screen">{children}</main>;
+  return <div className="min-h-screen bg-canvas text-ink">{children}</div>;
 };
 
 export default Layout;

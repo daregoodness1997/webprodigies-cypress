@@ -86,44 +86,23 @@ const FoldersDropdownList: React.FC<FoldersDropdownListProps> = ({
 
   return (
     <>
-      <div
-        className="flex
-        sticky 
-        z-20 
-        top-0 
-        bg-background 
-        w-full  
-        h-10 
-        group/title 
-        justify-between 
-        items-center 
-        pr-4 
-        text-muted-foreground
-  "
-      >
-        <span
-          className="
-        font-bold 
-        text-xs"
-        >
-          FOLDERS
-        </span>
+      <div className="group/title mb-1 flex h-8 w-full items-center justify-between px-0.5 text-muted-foreground">
+        <span className="section-label px-0">Folders</span>
         <TooltipComponent message="Create Folder">
-          <PlusIcon
+          <button
+            type="button"
             onClick={addFolderHandler}
-            size={16}
-            className="group-hover/title:inline-block
-            hidden 
-            cursor-pointer
-            hover:text-foreground
-          "
-          />
+            aria-label="Create folder"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground/70 transition-colors hover:bg-ink/5 hover:text-ink"
+          >
+            <PlusIcon size={14} />
+          </button>
         </TooltipComponent>
       </div>
       <Accordion
         type="multiple"
         defaultValue={[folderId || '']}
-        className="pb-20"
+        className="space-y-0.5 pb-4"
       >
         {folders
           .filter((folder) => !folder.inTrash)

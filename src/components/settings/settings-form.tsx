@@ -42,7 +42,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
 import CollaboratorSearch from '../global/collaborator-search';
@@ -64,8 +63,9 @@ const SettingsForm = () => {
   const [openAlertMessage, setOpenAlertMessage] = useState(false);
   const [workspaceDetails, setWorkspaceDetails] = useState<workspace>();
   const titleTimerRef = useRef<ReturnType<typeof setTimeout>>();
-  const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
+  const [uploadingProfilePic] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+
   //addcollborators
   const addCollaborator = async (profile: User) => {
     if (!workspaceId) return;
@@ -139,9 +139,6 @@ const SettingsForm = () => {
     } else setPermissions(val);
   };
 
-  //CHALLENGE fetching avatar details
-  //WIP Payment Portal redirect
-
   useEffect(() => {
     const showingWorkspace = state.workspaces.find(
       (workspace) => workspace.id === workspaceId
@@ -162,214 +159,220 @@ const SettingsForm = () => {
   }, [workspaceId]);
 
   return (
-    <div className="flex gap-4 flex-col">
-      <p className="flex items-center gap-2 mt-6">
-        <Briefcase size={20} />
-        Workspace
-      </p>
-      <Separator />
-      <div className="flex flex-col gap-2">
-        <Label
-          htmlFor="workspaceName"
-          className="text-sm text-muted-foreground"
-        >
-          Name
-        </Label>
-        <Input
-          name="workspaceName"
-          value={workspaceDetails ? workspaceDetails.title : ''}
-          placeholder="Workspace Name"
-          onChange={workspaceNameChange}
-        />
-        <Label
-          htmlFor="workspaceLogo"
-          className="text-sm text-muted-foreground"
-        >
-          Workspace Logo
-        </Label>
-        <Input
-          name="workspaceLogo"
-          type="file"
-          accept="image/*"
-          placeholder="Workspace Logo"
-          onChange={onChangeWorkspaceLogo}
-          disabled={uploadingLogo}
-        />
-      </div>
-      <>
-        <Label htmlFor="permissions">Permissions</Label>
-        <Select
-          onValueChange={onPermissionsChange}
-          value={permissions}
-        >
-          <SelectTrigger className="w-full h-26 -mt-3">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="private">
-                <div
-                  className="p-2
-                  flex
-                  gap-4
-                  justify-center
-                  items-center
-                "
-                >
-                  <Lock />
-                  <article className="text-left flex flex-col">
-                    <span>Private</span>
-                    <p>
-                      Your workspace is private to you. You can choose to share
-                      it later.
-                    </p>
-                  </article>
-                </div>
-              </SelectItem>
-              <SelectItem value="shared">
-                <div className="p-2 flex gap-4 justify-center items-center">
-                  <Share></Share>
-                  <article className="text-left flex flex-col">
-                    <span>Shared</span>
-                    <span>You can invite collaborators.</span>
-                  </article>
-                </div>
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-
-        {permissions === 'shared' && (
-          <div>
-            <CollaboratorSearch
-              existingCollaborators={collaborators}
-              getCollaborator={(user) => {
-                addCollaborator(user);
-              }}
-            >
-              <Button
-                type="button"
-                className="text-sm mt-4"
-              >
-                <Plus />
-                Add Collaborators
-              </Button>
-            </CollaboratorSearch>
-            <div className="mt-4">
-              <span className="text-sm text-muted-foreground">
-                Collaborators {collaborators.length || ''}
-              </span>
-              <ScrollArea
-                className="
-            h-[120px]
-            overflow-y-scroll
-            w-full
-            rounded-md
-            border
-            border-muted-foreground/20"
-              >
-                {collaborators.length ? (
-                  collaborators.map((c) => (
-                    <div
-                      className="p-4 flex
-                      justify-between
-                      items-center
-                "
-                      key={c.id}
-                    >
-                      <div className="flex gap-4 items-center">
-                        <Avatar>
-                          <AvatarImage src="/avatars/7.png" />
-                          <AvatarFallback>PJ</AvatarFallback>
-                        </Avatar>
-                        <div
-                          className="text-sm 
-                          gap-2
-                          text-muted-foreground
-                          overflow-hidden
-                          overflow-ellipsis
-                          sm:w-[300px]
-                          w-[140px]
-                        "
-                        >
-                          {c.email}
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        onClick={() => removeCollaborator(c)}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  ))
-                ) : (
-                  <div
-                    className="absolute
-                  right-0 left-0
-                  top-0
-                  bottom-0
-                  flex
-                  justify-center
-                  items-center
-                "
-                  >
-                    <span className="text-muted-foreground text-sm">
-                      You have no collaborators
-                    </span>
-                  </div>
-                )}
-              </ScrollArea>
-            </div>
-          </div>
-        )}
-        <Alert variant={'destructive'}>
-          <AlertDescription>
-            Warning! deleting you workspace will permanantly delete all data
-            related to this workspace.
-          </AlertDescription>
-          <Button
-            type="submit"
-            size={'sm'}
-            variant={'destructive'}
-            className="mt-4 
-            text-sm
-            bg-destructive/40 
-            border-2 
-            border-destructive"
-            onClick={async () => {
-              if (!workspaceId) return;
-              await deleteWorkspace(workspaceId);
-              toast({ title: 'Successfully deleted your workspae' });
-              dispatch({ type: 'DELETE_WORKSPACE', payload: workspaceId });
-              router.replace('/dashboard');
-            }}
-          >
-            Delete Workspace
-          </Button>
-        </Alert>
-        <p className="flex items-center gap-2 mt-6">
-          <UserIcon size={20} /> Profile
+    <div className="flex flex-col gap-4">
+      <section className="space-y-4">
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/[0.04] text-muted-foreground">
+            <Briefcase size={15} />
+          </span>
+          Workspace
         </p>
         <Separator />
-        <div className="flex items-center">
-          <Avatar>
+
+        <div className="flex flex-col gap-3.5">
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="workspaceName"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Name
+            </Label>
+            <Input
+              id="workspaceName"
+              name="workspaceName"
+              value={workspaceDetails ? workspaceDetails.title : ''}
+              placeholder="Workspace Name"
+              onChange={workspaceNameChange}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="workspaceLogo"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Workspace Logo
+            </Label>
+            <Input
+              id="workspaceLogo"
+              name="workspaceLogo"
+              type="file"
+              accept="image/*"
+              placeholder="Workspace Logo"
+              onChange={onChangeWorkspaceLogo}
+              disabled={uploadingLogo}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="permissions"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Permissions
+            </Label>
+            <Select
+              onValueChange={onPermissionsChange}
+              value={permissions}
+            >
+              <SelectTrigger
+                id="permissions"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="private">
+                    <div className="flex items-start gap-2.5 py-0.5">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                      <article className="flex flex-col text-left">
+                        <span className="text-[13px] font-medium text-ink">
+                          Private
+                        </span>
+                        <p className="text-[12px] leading-snug text-muted-foreground">
+                          Your workspace is private to you. You can choose to
+                          share it later.
+                        </p>
+                      </article>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="shared">
+                    <div className="flex items-start gap-2.5 py-0.5">
+                      <Share className="mt-0.5 h-4 w-4 shrink-0" />
+                      <article className="flex flex-col text-left">
+                        <span className="text-[13px] font-medium text-ink">
+                          Shared
+                        </span>
+                        <span className="text-[12px] leading-snug text-muted-foreground">
+                          You can invite collaborators.
+                        </span>
+                      </article>
+                    </div>
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {permissions === 'shared' && (
+            <div className="space-y-2">
+              <CollaboratorSearch
+                existingCollaborators={collaborators}
+                getCollaborator={(user) => {
+                  addCollaborator(user);
+                }}
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Collaborators
+                </Button>
+              </CollaboratorSearch>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Collaborators {collaborators.length || ''}
+                </span>
+                <ScrollArea className="h-[120px] w-full rounded-xl border border-line bg-surface-muted/50">
+                  {collaborators.length ? (
+                    collaborators.map((c) => (
+                      <div
+                        className="flex items-center justify-between gap-2 border-b border-line/60 px-3 py-2 last:border-b-0"
+                        key={c.id}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Avatar className="h-7 w-7">
+                            <AvatarImage src="/avatars/7.png" />
+                            <AvatarFallback className="text-[10px]">
+                              {c.email?.slice(0, 2).toUpperCase() || 'PJ'}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="truncate text-[12.5px] text-muted-foreground">
+                            {c.email}
+                          </span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-destructive"
+                          onClick={() => removeCollaborator(c)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex h-full items-center justify-center px-3">
+                      <span className="text-xs text-muted-foreground">
+                        You have no collaborators
+                      </span>
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Alert
+        variant="destructive"
+        className="bg-destructive/[0.04]"
+      >
+        <AlertDescription className="text-xs leading-relaxed">
+          Warning! deleting your workspace will permanently delete all data
+          related to this workspace.
+        </AlertDescription>
+        <Button
+          type="submit"
+          size="sm"
+          variant="destructive"
+          className="mt-3"
+          onClick={async () => {
+            if (!workspaceId) return;
+            await deleteWorkspace(workspaceId);
+            toast({ title: 'Successfully deleted your workspace' });
+            dispatch({ type: 'DELETE_WORKSPACE', payload: workspaceId });
+            router.replace('/dashboard');
+          }}
+        >
+          Delete Workspace
+        </Button>
+      </Alert>
+
+      <section className="space-y-4">
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink/[0.04] text-muted-foreground">
+            <UserIcon size={15} />
+          </span>
+          Profile
+        </p>
+        <Separator />
+
+        <div className="flex items-center gap-4">
+          <Avatar className="h-11 w-11 shrink-0">
             <AvatarImage src={''} />
             <AvatarFallback>
               <CypressProfileIcon />
             </AvatarFallback>
           </Avatar>
-          <div className="flex flex-col ml-6">
-            <small className="text-muted-foreground cursor-not-allowed">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <small className="truncate text-xs text-muted-foreground">
               {user ? user.email : ''}
             </small>
             <Label
               htmlFor="profilePicture"
-              className="text-sm text-muted-foreground"
+              className="text-xs font-medium text-muted-foreground"
             >
               Profile Picture
             </Label>
             <Input
+              id="profilePicture"
               name="profilePicture"
               type="file"
               accept="image/*"
@@ -379,20 +382,21 @@ const SettingsForm = () => {
             />
           </div>
         </div>
-        <LogoutButton>
-          <div className="flex items-center">
-            <LogOut />
-          </div>
+
+        <LogoutButton className="h-auto w-full justify-start gap-2 rounded-xl border border-line px-3 py-2 text-[13px] font-medium text-muted-foreground hover:text-destructive">
+          <LogOut className="h-4 w-4" />
+          <span>Sign out</span>
         </LogoutButton>
-      </>
+      </section>
+
       <AlertDialog open={openAlertMessage}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDescription>
+            <AlertDialogDescription>
               Changing a Shared workspace to a Private workspace will remove all
-              collaborators permanantly.
-            </AlertDescription>
+              collaborators permanently.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setOpenAlertMessage(false)}>

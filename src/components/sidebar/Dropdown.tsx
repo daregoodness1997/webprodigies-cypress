@@ -237,18 +237,18 @@ const Dropdown: React.FC<DropdownProps> = ({
 
   const isFolder = listType === 'folder';
   const groupIdentifies = clsx(
-    'dark:text-white whitespace-nowrap flex justify-between items-center w-full relative',
+    'relative flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg px-1.5 text-ink transition-colors hover:bg-ink/5',
     {
-      'group/folder': isFolder,
-      'group/file': !isFolder,
+      'group/folder py-1.5': isFolder,
+      'group/file py-1': !isFolder,
     }
   );
 
   const listStyles = useMemo(
     () =>
-      clsx('relative', {
-        'border-none text-md': isFolder,
-        'border-none ml-6 text-[16px] py-1': !isFolder,
+      clsx('relative border-none', {
+        'text-[13px]': isFolder,
+        'ml-5 text-[12.5px]': !isFolder,
       }),
     [isFolder]
   );
@@ -256,10 +256,10 @@ const Dropdown: React.FC<DropdownProps> = ({
   const hoverStyles = useMemo(
     () =>
       clsx(
-        'h-full hidden rounded-sm absolute right-0 items-center justify-center',
+        'absolute right-1.5 hidden h-full items-center justify-center gap-2 text-muted-foreground/70',
         {
-          'group-hover/file:block': listType === 'file',
-          'group-hover/folder:block': listType === 'folder',
+          'group-hover/file:flex': listType === 'file',
+          'group-hover/folder:flex': listType === 'folder',
         }
       ),
     [isFolder]
@@ -308,31 +308,22 @@ const Dropdown: React.FC<DropdownProps> = ({
     >
       <AccordionTrigger
         id={listType}
-        className="hover:no-underline 
-        p-2 
-        dark:text-muted-foreground 
-        text-sm"
+        className="p-0 text-sm hover:no-underline [&>svg]:text-muted-foreground/50"
         disabled={listType === 'file'}
       >
         <div className={groupIdentifies}>
-          <div
-            className="flex 
-          gap-4 
-          items-center 
-          justify-center 
-          overflow-hidden"
-          >
-            <div className="relative">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <div className="relative flex h-6 w-6 shrink-0 items-center justify-center text-[14px]">
               <EmojiPicker getValue={onChangeEmoji}>{iconId}</EmojiPicker>
             </div>
             <input
               type="text"
               value={listType === 'folder' ? folderTitle : fileTitle}
               className={clsx(
-                'outline-none overflow-hidden w-[140px] text-Neutrals/neutrals-7',
+                'w-full min-w-0 cursor-pointer overflow-hidden bg-transparent text-ellipsis text-[13px] text-muted-foreground outline-none transition-colors group-hover/folder:text-ink group-hover/file:text-ink',
                 {
-                  'bg-muted cursor-text': isEditing,
-                  'bg-transparent cursor-pointer': !isEditing,
+                  'cursor-text rounded-md bg-surface px-1.5 py-0.5 text-ink ring-1 ring-line':
+                    isEditing,
                 }
               )}
               readOnly={!isEditing}
@@ -347,23 +338,23 @@ const Dropdown: React.FC<DropdownProps> = ({
             <TooltipComponent message="Delete Folder">
               <Trash
                 onClick={moveToTrash}
-                size={15}
-                className="hover:text-foreground dark:text-Neutrals/neutrals-7 transition-colors"
+                size={14}
+                className="transition-colors hover:text-destructive"
               />
             </TooltipComponent>
             {listType === 'folder' && !isEditing && (
               <TooltipComponent message="Add File">
                 <PlusIcon
                   onClick={addNewFile}
-                  size={15}
-                  className="hover:text-foreground dark:text-Neutrals/neutrals-7 transition-colors"
+                  size={14}
+                  className="transition-colors hover:text-ink"
                 />
               </TooltipComponent>
             )}
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent>
+      <AccordionContent className="pb-1 pt-0">
         {state.workspaces
           .find((workspace) => workspace.id === workspaceId)
           ?.folders.find((folder) => folder.id === id)

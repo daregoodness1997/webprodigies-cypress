@@ -4,13 +4,15 @@ import SettingsForm from './settings-form';
 
 interface SettingsProps {
   children: React.ReactNode;
+  className?: string;
 }
 
-const Settings: React.FC<SettingsProps> = ({ children }) => {
+const Settings: React.FC<SettingsProps> = ({ children, className }) => {
   return (
     <CustomDialogTrigger
       header="Settings"
       content={<SettingsForm />}
+      className={className}
     >
       {children}
     </CustomDialogTrigger>

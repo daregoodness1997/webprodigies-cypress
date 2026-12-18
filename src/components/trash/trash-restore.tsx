@@ -1,7 +1,7 @@
 'use client';
 import { appFoldersType, useAppState } from '@/lib/providers/state-provider';
 import { File } from '@/lib/supabase/supabase.types';
-import { FileIcon, FolderIcon } from 'lucide-react';
+import { FileIcon, FolderIcon, Inbox } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
@@ -31,64 +31,61 @@ const TrashRestore = () => {
   }, [state, workspaceId]);
 
   return (
-    <section>
+    <section className="space-y-2">
       {!!folders.length && (
-        <>
-          <h3>Folders</h3>
+        <div className="space-y-1">
+          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            Folders
+          </h3>
           {folders.map((folder) => (
             <Link
-              className="hover:bg-muted
-            rounded-md
-            p-2
-            flex
-            item-center
-            justify-between"
+              className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
               href={`/dashboard/${folder.workspaceId}/${folder.id}`}
               key={folder.id}
             >
-              <article>
-                <aside className="flex items-center gap-2">
-                  <FolderIcon />
-                  {folder.title}
-                </aside>
-              </article>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink/[0.04] text-muted-foreground">
+                  <FolderIcon className="h-3.5 w-3.5" />
+                </span>
+                <span className="truncate">{folder.title}</span>
+              </span>
             </Link>
           ))}
-        </>
+        </div>
       )}
+
       {!!files.length && (
-        <>
-          <h3>Files</h3>
+        <div className="space-y-1">
+          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            Files
+          </h3>
           {files.map((file) => (
             <Link
               key={file.id}
-              className=" hover:bg-muted rounded-md p-2 flex items-center justify-between"
+              className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-ink/5"
               href={`/dashboard/${file.workspaceId}/${file.folderId}/${file.id}`}
             >
-              <article>
-                <aside className="flex items-center gap-2">
-                  <FileIcon />
-                  {file.title}
-                </aside>
-              </article>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink/[0.04] text-muted-foreground">
+                  <FileIcon className="h-3.5 w-3.5" />
+                </span>
+                <span className="truncate">{file.title}</span>
+              </span>
             </Link>
           ))}
-        </>
+        </div>
       )}
-      {!files.length && !folders.length && (
-        <div
-          className="
-          text-muted-foreground
-          absolute
-          top-[50%]
-          left-[50%]
-          transform
-          -translate-x-1/2
-          -translate-y-1/2
 
-      "
-        >
-          No Items in trash
+      {!files.length && !folders.length && (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface-muted/50 px-4 py-8 text-center">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-foreground">
+            <Inbox className="h-5 w-5" />
+          </span>
+          <p className="text-[13px] font-medium text-ink">No items in trash</p>
+          <p className="max-w-[240px] text-xs leading-relaxed text-muted-foreground">
+            Deleted folders and files will appear here so you can restore them
+            later.
+          </p>
         </div>
       )}
     </section>

@@ -1,83 +1,88 @@
 'use client';
-import { Menu } from 'lucide-react';
-import React, { useState } from 'react';
-import CypressPageIcon from '../icons/cypressPageIcon';
-import clsx from 'clsx';
+import { Home, Menu, Settings as SettingsIcon, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '../ui/sheet';
+import SidebarContent from './sidebar-content';
+import { SidebarData } from './sidebar-types';
+import Settings from '../settings/settings';
+import Trash from '../trash/trash';
 import ModeToggle from '../global/mode-toggle';
 
 interface MobileSidebarProps {
-  children: React.ReactNode;
+  data: SidebarData;
 }
 
-export const nativeNavigations = [
-  {
-    title: 'Sidebar',
-    id: 'sidebar',
-    customIcon: Menu,
-  },
-  {
-    title: 'Pages',
-    id: 'pages',
-    customIcon: CypressPageIcon,
-  },
-] as const;
+const mobileItemClass =
+  'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink';
 
-const MobileSidebar: React.FC<MobileSidebarProps> = ({ children }) => {
-  const [selectedNav, setSelectedNav] = useState('');
+const MobileSidebar: React.FC<MobileSidebarProps> = ({ data }) => {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setSheetOpen(false);
+  }, [pathname]);
+
   return (
     <>
-      {selectedNav === 'sidebar' && <>{children}</>}
-      <nav
-        className="bg-background/90
-      border-t
-      border-border
-      backdrop-blur-lg
-      sm:hidden 
-      fixed 
-      z-50 
-      bottom-0 
-      right-0 
-      left-0
-      "
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
       >
-        <ul
-          className="flex 
-        justify-between 
-        items-center 
-        p-4"
+        <SheetContent
+          side="left"
+          className="w-[280px] border-r border-line bg-canvas p-0"
         >
-          {nativeNavigations.map((item) => (
-            <li
-              className="flex
-              items-center
-              flex-col
-              justify-center
-            "
-              key={item.id}
-              onClick={() => {
-                setSelectedNav(item.id);
-              }}
-            >
-              <item.customIcon></item.customIcon>
-              <small
-                className={clsx('', {
-                  'text-muted-foreground': selectedNav !== item.id,
-                })}
-              >
-                {item.title}
-              </small>
-            </li>
-          ))}
-          <li
-            className="flex
-              items-center
-              flex-col
-              justify-center"
-          >
-            <ModeToggle className="h-8 w-8" />
-            <small className="text-muted-foreground">Theme</small>
-          </li>
-        </ul>
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">
+            Workspaces, folders, settings, and trash
+          </SheetDescription>
+          <div className="h-full overflow-hidden p-3">
+            <SidebarContent
+              {...data}
+              collapsed={false}
+              showCollapse={false}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <nav className="fixed bottom-3 left-3 right-3 z-40 flex items-stretch gap-1 rounded-2xl border border-line bg-surface/95 p-1.5 shadow-float backdrop-blur-lg sm:hidden">
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className={mobileItemClass}
+          aria-label="Open navigation"
+        >
+          <Menu className="h-4 w-4" />
+          <span>Menu</span>
+        </button>
+        <Link
+          href={`/dashboard/${data.workspaceId}`}
+          className={mobileItemClass}
+        >
+          <Home className="h-4 w-4" />
+          <span>Workspace</span>
+        </Link>
+        <Settings className={mobileItemClass}>
+          <SettingsIcon className="h-4 w-4" />
+          <span>Settings</span>
+        </Settings>
+        <Trash className={mobileItemClass}>
+          <Trash2 className="h-4 w-4" />
+          <span>Trash</span>
+        </Trash>
+        <div className={mobileItemClass}>
+          <ModeToggle className="h-4 w-4 min-h-0 p-0" />
+          <span>Theme</span>
+        </div>
       </nav>
     </>
   );
