@@ -18,8 +18,14 @@ export const createWorkspace = async (workspace: workspace) => {
 };
 
 export const deleteWorkspace = async (workspaceId: string) => {
-  if (!workspaceId) return;
-  await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
+  if (!workspaceId) return { data: null, error: 'Error' };
+  try {
+    await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
+    return { data: null, error: null };
+  } catch (error) {
+    console.log(error);
+    return { data: null, error: 'Error' };
+  }
 };
 
 export const getFolders = async (workspaceId: string) => {
@@ -83,13 +89,25 @@ export const getFileDetails = async (fileId: string) => {
 };
 
 export const deleteFile = async (fileId: string) => {
-  if (!fileId) return;
-  await db.delete(files).where(eq(files.id, fileId));
+  if (!fileId) return { data: null, error: 'Error' };
+  try {
+    await db.delete(files).where(eq(files.id, fileId));
+    return { data: null, error: null };
+  } catch (error) {
+    console.log(error);
+    return { data: null, error: 'Error' };
+  }
 };
 
 export const deleteFolder = async (folderId: string) => {
-  if (!folderId) return;
-  await db.delete(files).where(eq(files.id, folderId));
+  if (!folderId) return { data: null, error: 'Error' };
+  try {
+    await db.delete(folders).where(eq(folders.id, folderId));
+    return { data: null, error: null };
+  } catch (error) {
+    console.log(error);
+    return { data: null, error: 'Error' };
+  }
 };
 
 export const getFolderDetails = async (folderId: string) => {

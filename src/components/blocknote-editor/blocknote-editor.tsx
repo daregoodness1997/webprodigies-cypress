@@ -31,6 +31,7 @@ import { useSupabaseUser } from '@/lib/providers/supabase-user-provider';
 import BlockNoteSurface from './blocknote-surface';
 import { parseDocumentToBlocks } from '@/lib/workspace-content';
 import { useToast } from '../ui/use-toast';
+import ConfirmDialog from '../ui/confirm-dialog';
 
 interface BlockNoteEditorProps {
   dirDetails: File | Folder | workspace;
@@ -63,6 +64,8 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
   const [saving, setSaving] = useState(false);
   const [remoteChange, setRemoteChange] = useState<RemoteChange | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmBannerDeleteOpen, setConfirmBannerDeleteOpen] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const titleInputRef = useRef<HTMLInputElement>(null);
   const cancelTitleRef = useRef(false);
@@ -423,20 +426,38 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
   const deleteFileHandler = async () => {
     if (dirType === 'file') {
       if (!folderId || !workspaceId) return;
+      const { error } = await deleteFile(fileId);
+      if (error) {
+        toast({
+          title: 'Could not delete file',
+          description: 'Nothing was removed. Please try again.',
+          variant: 'destructive',
+        });
+        throw new Error('Could not delete file');
+      }
       dispatch({
         type: 'DELETE_FILE',
         payload: { fileId, folderId, workspaceId },
       });
-      await deleteFile(fileId);
+      toast({ title: 'File deleted permanently' });
       router.replace(`/dashboard/${workspaceId}`);
     }
     if (dirType === 'folder') {
       if (!workspaceId) return;
+      const { error } = await deleteFolder(fileId);
+      if (error) {
+        toast({
+          title: 'Could not delete folder',
+          description: 'Nothing was removed. Please try again.',
+          variant: 'destructive',
+        });
+        throw new Error('Could not delete folder');
+      }
       dispatch({
         type: 'DELETE_FOLDER',
         payload: { folderId: fileId, workspaceId },
       });
-      await deleteFolder(fileId);
+      toast({ title: 'Folder deleted permanently' });
       router.replace(`/dashboard/${workspaceId}`);
     }
   };
@@ -476,36 +497,60 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
   const deleteBanner = async () => {
     if (!fileId) return;
     setDeletingBanner(true);
-    if (dirType === 'file') {
-      if (!folderId || !workspaceId) return;
-      dispatch({
-        type: 'UPDATE_FILE',
-        payload: { file: { bannerUrl: '' }, fileId, folderId, workspaceId },
+    try {
+      if (dirType === 'file') {
+        if (!folderId || !workspaceId) return;
+        await supabase.storage
+          .from('file-banners')
+          .remove([`banner-${fileId}`]);
+        const { error } = await updateFile({ bannerUrl: '' }, fileId);
+        if (error) throw new Error('Could not remove banner');
+        dispatch({
+          type: 'UPDATE_FILE',
+          payload: { file: { bannerUrl: '' }, fileId, folderId, workspaceId },
+        });
+      }
+      if (dirType === 'folder') {
+        if (!workspaceId) return;
+        await supabase.storage
+          .from('file-banners')
+          .remove([`banner-${fileId}`]);
+        const { error } = await updateFolder({ bannerUrl: '' }, fileId);
+        if (error) throw new Error('Could not remove banner');
+        dispatch({
+          type: 'UPDATE_FOLDER',
+          payload: {
+            folder: { bannerUrl: '' },
+            folderId: fileId,
+            workspaceId,
+          },
+        });
+      }
+      if (dirType === 'workspace') {
+        await supabase.storage
+          .from('file-banners')
+          .remove([`banner-${fileId}`]);
+        const result = await updateWorkspace({ bannerUrl: '' }, fileId);
+        if (result?.error) throw new Error('Could not remove banner');
+        dispatch({
+          type: 'UPDATE_WORKSPACE',
+          payload: {
+            workspace: { bannerUrl: '' },
+            workspaceId: fileId,
+          },
+        });
+      }
+      toast({ title: 'Banner removed' });
+    } catch {
+      toast({
+        title: 'Could not remove banner',
+        description: 'Please try again.',
+        variant: 'destructive',
       });
-      await supabase.storage.from('file-banners').remove([`banner-${fileId}`]);
-      await updateFile({ bannerUrl: '' }, fileId);
+      throw new Error('Could not remove banner');
+    } finally {
+      setDeletingBanner(false);
     }
-    if (dirType === 'folder') {
-      if (!workspaceId) return;
-      dispatch({
-        type: 'UPDATE_FOLDER',
-        payload: { folder: { bannerUrl: '' }, folderId: fileId, workspaceId },
-      });
-      await supabase.storage.from('file-banners').remove([`banner-${fileId}`]);
-      await updateFolder({ bannerUrl: '' }, fileId);
-    }
-    if (dirType === 'workspace') {
-      dispatch({
-        type: 'UPDATE_WORKSPACE',
-        payload: {
-          workspace: { bannerUrl: '' },
-          workspaceId: fileId,
-        },
-      });
-      await supabase.storage.from('file-banners').remove([`banner-${fileId}`]);
-      await updateWorkspace({ bannerUrl: '' }, fileId);
-    }
-    setDeletingBanner(false);
   };
 
   // Join the collaboration room and relay live block snapshots between editors.
@@ -581,7 +626,7 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
               size="sm"
               variant="outline"
               className="h-7 border-destructive/30 bg-transparent px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={deleteFileHandler}
+              onClick={() => setConfirmDeleteOpen(true)}
             >
               Delete
             </Button>
@@ -731,7 +776,7 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
           {details.bannerUrl && (
             <Button
               disabled={deletingBanner}
-              onClick={deleteBanner}
+              onClick={() => setConfirmBannerDeleteOpen(true)}
               variant="ghost"
               size="sm"
               className="h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground"
@@ -754,6 +799,34 @@ const BlockNoteEditor: React.FC<BlockNoteEditorProps> = ({
           />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        destructive
+        title={
+          dirType === 'folder'
+            ? 'Delete folder permanently?'
+            : 'Delete file permanently?'
+        }
+        description={
+          dirType === 'folder'
+            ? 'This action cannot be undone. The folder and every file inside it will be permanently removed from Supabase.'
+            : 'This action cannot be undone. This file and its content will be permanently removed from Supabase.'
+        }
+        confirmLabel="Delete permanently"
+        onConfirm={deleteFileHandler}
+      />
+
+      <ConfirmDialog
+        open={confirmBannerDeleteOpen}
+        onOpenChange={setConfirmBannerDeleteOpen}
+        destructive
+        title="Remove this banner?"
+        description={`The banner image will be removed from this ${dirType}. You can upload a new banner later.`}
+        confirmLabel="Remove banner"
+        onConfirm={deleteBanner}
+      />
     </div>
   );
 };

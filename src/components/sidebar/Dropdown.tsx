@@ -17,6 +17,8 @@ import { PlusIcon, Trash } from 'lucide-react';
 import { File } from '@/lib/supabase/supabase.types';
 import { v4 } from 'uuid';
 import { useSupabaseUser } from '@/lib/providers/supabase-user-provider';
+import ConfirmDialog from '../ui/confirm-dialog';
+import { FolderFilesSkeleton } from '../layout/page-skeletons';
 
 interface DropdownProps {
   title: string;
@@ -41,8 +43,16 @@ const Dropdown: React.FC<DropdownProps> = ({
   const supabase = createClientComponentClient();
   const { toast } = useToast();
   const { user } = useSupabaseUser();
-  const { state, dispatch, workspaceId, folderId } = useAppState();
+  const {
+    state,
+    dispatch,
+    workspaceId,
+    folderId,
+    folderFilesLoading,
+    folderFilesLoaded,
+  } = useAppState();
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
   const router = useRouter();
 
   //folder Title synced with server data and local
@@ -179,61 +189,80 @@ const Dropdown: React.FC<DropdownProps> = ({
 
   //move to trash
   const moveToTrash = async () => {
-    if (!user?.email || !workspaceId) return;
+    if (!workspaceId) return;
     const pathId = id.split('folder');
+    const deletedBy = `Deleted by ${user?.email || 'you'}`;
     if (listType === 'folder') {
+      const targetFolderId = pathId[0];
       dispatch({
         type: 'UPDATE_FOLDER',
         payload: {
-          folder: { inTrash: `Deleted by ${user?.email}` },
-          folderId: pathId[0],
+          folder: { inTrash: deletedBy },
+          folderId: targetFolderId,
           workspaceId,
         },
       });
-      const { data, error } = await updateFolder(
-        { inTrash: `Deleted by ${user?.email}` },
-        pathId[0]
+      const { error } = await updateFolder(
+        { inTrash: deletedBy },
+        targetFolderId
       );
       if (error) {
+        dispatch({
+          type: 'UPDATE_FOLDER',
+          payload: {
+            folder: { inTrash: null },
+            folderId: targetFolderId,
+            workspaceId,
+          },
+        });
         toast({
           title: 'Error',
           variant: 'destructive',
           description: 'Could not move the folder to trash',
         });
-      } else {
-        toast({
-          title: 'Success',
-          description: 'Moved folder to trash',
-        });
+        throw new Error('Could not move the folder to trash');
       }
+      toast({
+        title: 'Moved to Trash',
+        description: 'You can restore this folder from Trash later.',
+      });
+      return;
     }
 
     if (listType === 'file') {
+      const [targetFolderId, fileId] = pathId;
+      if (!targetFolderId || !fileId) return;
       dispatch({
         type: 'UPDATE_FILE',
         payload: {
-          file: { inTrash: `Deleted by ${user?.email}` },
-          folderId: pathId[0],
+          file: { inTrash: deletedBy },
+          folderId: targetFolderId,
           workspaceId,
-          fileId: pathId[1],
+          fileId,
         },
       });
-      const { data, error } = await updateFile(
-        { inTrash: `Deleted by ${user?.email}` },
-        pathId[1]
-      );
+      const { error } = await updateFile({ inTrash: deletedBy }, fileId);
       if (error) {
+        dispatch({
+          type: 'UPDATE_FILE',
+          payload: {
+            file: { inTrash: null },
+            folderId: targetFolderId,
+            workspaceId,
+            fileId,
+          },
+        });
         toast({
           title: 'Error',
           variant: 'destructive',
-          description: 'Could not move the folder to trash',
+          description: 'Could not move the file to trash',
         });
-      } else {
-        toast({
-          title: 'Success',
-          description: 'Moved folder to trash',
-        });
+        throw new Error('Could not move the file to trash');
       }
+      toast({
+        title: 'Moved to Trash',
+        description: 'You can restore this file from Trash later.',
+      });
     }
   };
 
@@ -307,8 +336,13 @@ const Dropdown: React.FC<DropdownProps> = ({
           ?.folders.find((folder) => folder.id === id)
           ?.files.filter((file) => !file.inTrash) || []
       : [];
+  const isFolderFilesLoading =
+    listType === 'folder' &&
+    (!!folderFilesLoading[id] ||
+      (folderId === id && !folderFilesLoaded[id] && folderFiles.length === 0));
 
   return (
+    <>
     <AccordionItem
       value={id}
       className={listStyles}
@@ -346,20 +380,40 @@ const Dropdown: React.FC<DropdownProps> = ({
             />
           </div>
           <div className={hoverStyles}>
-            <TooltipComponent message="Delete Folder">
-              <Trash
-                onClick={moveToTrash}
-                size={14}
-                className="transition-colors hover:text-destructive"
-              />
+            <TooltipComponent
+              message={isFolder ? 'Move folder to Trash' : 'Move file to Trash'}
+            >
+              <button
+                type="button"
+                aria-label={
+                  isFolder
+                    ? `Move ${folderTitle || 'folder'} to Trash`
+                    : `Move ${fileTitle || 'file'} to Trash`
+                }
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setConfirmTrashOpen(true);
+                }}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash size={14} />
+              </button>
             </TooltipComponent>
             {listType === 'folder' && !isEditing && (
               <TooltipComponent message="Add File">
-                <PlusIcon
-                  onClick={addNewFile}
-                  size={14}
-                  className="transition-colors hover:text-ink"
-                />
+                <button
+                  type="button"
+                  aria-label={`Add a file to ${folderTitle || 'folder'}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void addNewFile();
+                  }}
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-ink/5 hover:text-ink"
+                >
+                  <PlusIcon size={14} />
+                </button>
               </TooltipComponent>
             )}
           </div>
@@ -367,7 +421,9 @@ const Dropdown: React.FC<DropdownProps> = ({
       </AccordionTrigger>
       {isFolder && (
         <AccordionContent className="pb-1 pt-0">
-          {folderFiles.length > 0 ? (
+          {isFolderFilesLoading ? (
+            <FolderFilesSkeleton />
+          ) : folderFiles.length > 0 ? (
             folderFiles.map((file) => {
               const customFileId = `${id}folder${file.id}`;
               return (
@@ -388,6 +444,25 @@ const Dropdown: React.FC<DropdownProps> = ({
         </AccordionContent>
       )}
     </AccordionItem>
+    <ConfirmDialog
+      open={confirmTrashOpen}
+      onOpenChange={setConfirmTrashOpen}
+      destructive
+      title={
+        isFolder
+          ? `Move “${folderTitle || 'folder'}” to Trash?`
+          : `Move “${fileTitle || 'file'}” to Trash?`
+      }
+      description={
+        isFolder
+          ? 'This folder and the files inside it will be moved to Trash. You can restore them later.'
+          : 'This file will be moved to Trash. You can restore it later.'
+      }
+      confirmLabel="Move to Trash"
+      cancelLabel="Cancel"
+      onConfirm={moveToTrash}
+    />
+    </>
   );
 };
 

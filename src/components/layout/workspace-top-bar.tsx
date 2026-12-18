@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAppState } from '@/lib/providers/state-provider';
 import { useToast } from '@/components/ui/use-toast';
+import { cn } from '@/lib/utils';
 
 interface WorkspaceTopBarProps {
   workspaceId: string;
@@ -33,6 +34,7 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({ workspaceId }) => {
   const file = folder?.files.find((f) => f.id === fileSegment);
 
   const folderCount = workspace?.folders.filter((f) => !f.inTrash).length ?? 0;
+  const isFilesPage = pathname === `/dashboard/${workspaceId}/files`;
 
   const handleShare = async () => {
     try {
@@ -109,8 +111,14 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({ workspaceId }) => {
 
       <div className="flex shrink-0 items-center gap-2">
         <Link
-          href={`/dashboard/${workspaceId}`}
-          className="hidden items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink sm:flex"
+          href={`/dashboard/${workspaceId}/files`}
+          aria-current={isFilesPage ? 'page' : undefined}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-3',
+            isFilesPage
+              ? 'bg-ink/[0.06] text-ink'
+              : 'text-muted-foreground hover:bg-ink/5 hover:text-ink'
+          )}
         >
           <FolderOpen className="h-4 w-4 text-muted-foreground/60" />
           <span>Files</span>

@@ -33,16 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 import CollaboratorSearch from '../global/collaborator-search';
 import { Button } from '../ui/button';
@@ -61,6 +52,10 @@ const SettingsForm = () => {
   const [permissions, setPermissions] = useState('private');
   const [collaborators, setCollaborators] = useState<User[] | []>([]);
   const [openAlertMessage, setOpenAlertMessage] = useState(false);
+  const [openDeleteWorkspace, setOpenDeleteWorkspace] = useState(false);
+  const [collaboratorToRemove, setCollaboratorToRemove] = useState<User | null>(
+    null
+  );
   const [workspaceDetails, setWorkspaceDetails] = useState<workspace>();
   const titleTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const [uploadingProfilePic] = useState(false);
@@ -129,8 +124,25 @@ const SettingsForm = () => {
     if (collaborators.length > 0) {
       await removeCollaborators(collaborators, workspaceId);
     }
+    setCollaborators([]);
     setPermissions('private');
-    setOpenAlertMessage(false);
+    router.refresh();
+  };
+
+  const deleteWorkspaceHandler = async () => {
+    if (!workspaceId) return;
+    const { error } = await deleteWorkspace(workspaceId);
+    if (error) {
+      toast({
+        title: 'Could not delete workspace',
+        description: 'Nothing was removed. Please try again.',
+        variant: 'destructive',
+      });
+      throw new Error('Could not delete workspace');
+    }
+    toast({ title: 'Workspace deleted' });
+    dispatch({ type: 'DELETE_WORKSPACE', payload: workspaceId });
+    router.replace('/dashboard');
   };
 
   const onPermissionsChange = (val: string) => {
@@ -300,7 +312,7 @@ const SettingsForm = () => {
                           size="sm"
                           variant="ghost"
                           className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-destructive"
-                          onClick={() => removeCollaborator(c)}
+                          onClick={() => setCollaboratorToRemove(c)}
                         >
                           Remove
                         </Button>
@@ -333,13 +345,7 @@ const SettingsForm = () => {
           size="sm"
           variant="destructive"
           className="mt-3"
-          onClick={async () => {
-            if (!workspaceId) return;
-            await deleteWorkspace(workspaceId);
-            toast({ title: 'Successfully deleted your workspace' });
-            dispatch({ type: 'DELETE_WORKSPACE', payload: workspaceId });
-            router.replace('/dashboard');
-          }}
+          onClick={() => setOpenDeleteWorkspace(true)}
         >
           Delete Workspace
         </Button>
@@ -389,25 +395,41 @@ const SettingsForm = () => {
         </LogoutButton>
       </section>
 
-      <AlertDialog open={openAlertMessage}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Changing a Shared workspace to a Private workspace will remove all
-              collaborators permanently.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setOpenAlertMessage(false)}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={onClickAlertConfirm}>
-              Continue
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={openAlertMessage}
+        onOpenChange={setOpenAlertMessage}
+        destructive
+        title="Make this workspace private?"
+        description="Changing a shared workspace to a private workspace removes all collaborators and their access permanently."
+        confirmLabel="Remove collaborators"
+        onConfirm={onClickAlertConfirm}
+      />
+
+      <ConfirmDialog
+        open={openDeleteWorkspace}
+        onOpenChange={setOpenDeleteWorkspace}
+        destructive
+        title="Delete this workspace permanently?"
+        description="This action cannot be undone. The workspace, every folder, every file, and all collaborators will be permanently deleted."
+        confirmLabel="Delete workspace"
+        onConfirm={deleteWorkspaceHandler}
+      />
+
+      <ConfirmDialog
+        open={!!collaboratorToRemove}
+        onOpenChange={(open) => {
+          if (!open) setCollaboratorToRemove(null);
+        }}
+        destructive
+        title={`Remove ${collaboratorToRemove?.email || 'collaborator'}?`}
+        description="They will lose access to this workspace immediately. Their account and other workspaces are not affected."
+        confirmLabel="Remove collaborator"
+        onConfirm={async () => {
+          if (!collaboratorToRemove) return;
+          await removeCollaborator(collaboratorToRemove);
+          setCollaboratorToRemove(null);
+        }}
+      />
     </div>
   );
 };

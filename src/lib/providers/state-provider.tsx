@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
+  useState,
 } from 'react';
 import { File, Folder, workspace } from '../supabase/supabase.types';
 import { usePathname } from 'next/navigation';
@@ -286,6 +287,8 @@ const AppStateContext = createContext<
       workspaceId: string | undefined;
       folderId: string | undefined;
       fileId: string | undefined;
+      folderFilesLoading: Record<string, boolean>;
+      folderFilesLoaded: Record<string, boolean>;
     }
   | undefined
 >(undefined);
@@ -296,6 +299,12 @@ interface AppStateProviderProps {
 
 const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) => {
   const [state, dispatch] = useReducer(appReducer, initialState);
+  const [folderFilesLoading, setFolderFilesLoading] = useState<
+    Record<string, boolean>
+  >({});
+  const [folderFilesLoaded, setFolderFilesLoaded] = useState<
+    Record<string, boolean>
+  >({});
   const pathname = usePathname();
 
   const workspaceId = useMemo(() => {
@@ -308,10 +317,9 @@ const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) => {
 
   const folderId = useMemo(() => {
     const urlSegments = pathname?.split('/').filter(Boolean);
-    if (urlSegments)
-      if (urlSegments?.length > 2) {
-        return urlSegments[2];
-      }
+    if (urlSegments && urlSegments.length > 2 && urlSegments[2] !== 'files') {
+      return urlSegments[2];
+    }
   }, [pathname]);
 
   const fileId = useMemo(() => {
@@ -324,18 +332,46 @@ const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) => {
 
   useEffect(() => {
     if (!folderId || !workspaceId) return;
+    let active = true;
+    setFolderFilesLoading((previous) => ({
+      ...previous,
+      [folderId]: true,
+    }));
+    setFolderFilesLoaded((previous) => ({
+      ...previous,
+      [folderId]: false,
+    }));
     const fetchFiles = async () => {
-      const { error: filesError, data } = await getFiles(folderId);
-      if (filesError) {
-        console.log(filesError);
+      try {
+        const { error: filesError, data } = await getFiles(folderId);
+        if (filesError) {
+          console.log(filesError);
+        }
+        if (!active || !data) return;
+        dispatch({
+          type: 'SET_FILES',
+          payload: { workspaceId, files: data, folderId },
+        });
+      } finally {
+        if (active) {
+          setFolderFilesLoading((previous) => ({
+            ...previous,
+            [folderId]: false,
+          }));
+          setFolderFilesLoaded((previous) => ({
+            ...previous,
+            [folderId]: true,
+          }));
+        }
       }
-      if (!data) return;
-      dispatch({
-        type: 'SET_FILES',
-        payload: { workspaceId, files: data, folderId },
-      });
     };
     fetchFiles();
+    return () => {
+      active = false;
+      setFolderFilesLoading((previous) =>
+        previous[folderId] ? { ...previous, [folderId]: false } : previous
+      );
+    };
   }, [folderId, workspaceId]);
 
   useEffect(() => {
@@ -344,7 +380,15 @@ const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) => {
 
   return (
     <AppStateContext.Provider
-      value={{ state, dispatch, workspaceId, folderId, fileId }}
+      value={{
+        state,
+        dispatch,
+        workspaceId,
+        folderId,
+        fileId,
+        folderFilesLoading,
+        folderFilesLoaded,
+      }}
     >
       {children}
     </AppStateContext.Provider>
