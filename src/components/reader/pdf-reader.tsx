@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Loader2, Minus, Plus, RotateCcw, StickyNote } from 'lucide-react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import {
@@ -29,6 +29,7 @@ interface PdfPageProps {
   activeAnnotationId: string | null;
   renderTextLayer?: RenderTextLayer;
   onSelect: (selection: ReaderSelection) => void;
+  onNoteClick: (annotation: DocumentAnnotation) => void;
 }
 
 const PdfPage: React.FC<PdfPageProps> = ({
@@ -40,6 +41,7 @@ const PdfPage: React.FC<PdfPageProps> = ({
   activeAnnotationId,
   renderTextLayer,
   onSelect,
+  onNoteClick,
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -213,6 +215,12 @@ const PdfPage: React.FC<PdfPageProps> = ({
     (annotation) =>
       isPdfHighlight(annotation) && annotation.page === pageNumber
   );
+  const pageNotePins = annotations.filter(
+    (annotation) =>
+      annotation.kind === 'note' &&
+      annotation.page === pageNumber &&
+      !!annotation.anchor?.point
+  );
 
   return (
     <div
@@ -254,6 +262,37 @@ const PdfPage: React.FC<PdfPageProps> = ({
             className="pdf-reader-text-layer"
             aria-label={`Text of page ${pageNumber}`}
           />
+          {pageNotePins.map((annotation) => {
+            const point = annotation.anchor?.point;
+            if (!point) return null;
+            const color = getHighlightColor(annotation.color);
+            const active = annotation.id === activeAnnotationId;
+            return (
+              <button
+                key={annotation.id}
+                type="button"
+                data-reader-marker={annotation.id}
+                title={annotation.body || 'Pinned note'}
+                aria-label={annotation.body || 'Pinned note'}
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onNoteClick(annotation);
+                }}
+                className={cn(
+                  'absolute z-[3] flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full shadow-card ring-2 ring-white transition-transform hover:scale-110',
+                  active && 'scale-110 ring-4 ring-brand/40'
+                )}
+                style={{
+                  left: `${point.x * 100}%`,
+                  top: `${point.y * 100}%`,
+                  backgroundColor: color.dot,
+                }}
+              >
+                <StickyNote className="h-3 w-3 text-white" />
+              </button>
+            );
+          })}
         </>
       ) : (
         <div className="flex h-full w-full items-center justify-center text-[11px] text-slate-400">
@@ -269,6 +308,8 @@ interface PdfReaderProps {
   annotations: DocumentAnnotation[];
   activeAnnotationId: string | null;
   onSelect: (selection: ReaderSelection) => void;
+  onNoteClick: (annotation: DocumentAnnotation) => void;
+  onReady?: () => void;
 }
 
 const PdfReader: React.FC<PdfReaderProps> = ({
@@ -276,6 +317,8 @@ const PdfReader: React.FC<PdfReaderProps> = ({
   annotations,
   activeAnnotationId,
   onSelect,
+  onNoteClick,
+  onReady,
 }) => {
   const measureRef = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -355,6 +398,10 @@ const PdfReader: React.FC<PdfReaderProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (pdf && numPages > 0) onReady?.();
+  }, [pdf, numPages, onReady]);
+
   if (loading) {
     return (
       <div className="flex h-full min-h-[320px] items-center justify-center gap-2 text-[13px] text-muted-foreground">
@@ -378,7 +425,7 @@ const PdfReader: React.FC<PdfReaderProps> = ({
   }
 
   return (
-    <div className="h-full overflow-auto" data-pdf-scroll>
+    <div className="min-h-full" data-pdf-scroll>
       <div
         ref={measureRef}
         className="w-full px-3 py-4 sm:px-6 sm:py-6"
@@ -433,6 +480,7 @@ const PdfReader: React.FC<PdfReaderProps> = ({
               activeAnnotationId={activeAnnotationId}
               renderTextLayer={renderTextLayer}
               onSelect={onSelect}
+              onNoteClick={onNoteClick}
             />
           ))}
         </div>

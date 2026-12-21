@@ -6,10 +6,12 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { v4 } from 'uuid';
 import {
   ArrowLeft,
+  Check,
   Download,
   File as FileIcon,
   Highlighter,
   Loader2,
+  MapPin,
   PanelRightClose,
   PanelRightOpen,
   PencilLine,
@@ -39,6 +41,11 @@ import {
   getUploadKind,
   getUploadKindLabel,
 } from '@/lib/file-utils';
+import { saveReadingProgress } from '@/lib/supabase/reading-progress';
+import {
+  parseReadingPosition,
+  ReadingPosition,
+} from '@/lib/reading-position';
 import { FolderUpload } from '@/lib/supabase/supabase.types';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +55,23 @@ interface DocumentReaderProps {
   folderTitle: string;
   upload: FolderUpload;
   initialAnnotations: DocumentAnnotation[];
+  initialProgress: ReadingPosition | null;
 }
+
+const describeSelection = (selection: ReaderSelection) => {
+  if (selection.anchor.point) {
+    return selection.page
+      ? `Pinned on page ${selection.page}`
+      : 'Pinned in document';
+  }
+  if (
+    selection.anchor.text &&
+    selection.anchor.text.start === selection.anchor.text.end
+  ) {
+    return 'Pinned in document';
+  }
+  return `“${selection.quote}”`;
+};
 
 const nowIso = () => new Date().toISOString();
 
@@ -240,6 +263,7 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   folderTitle,
   upload,
   initialAnnotations,
+  initialProgress,
 }) => {
   const supabase = createClientComponentClient();
   const { toast } = useToast();
@@ -256,10 +280,22 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   const [noteColor, setNoteColor] = useState<AnnotationColor>('yellow');
   const [savingNote, setSavingNote] = useState(false);
   const [showPanel, setShowPanel] = useState(true);
+  const [placingNote, setPlacingNote] = useState(false);
+  const [resumedLabel, setResumedLabel] = useState<string | null>(null);
+  const [positionStatus, setPositionStatus] = useState<
+    'idle' | 'saving' | 'saved'
+  >('idle');
   const viewerRef = useRef<HTMLDivElement>(null);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const annotationsRef = useRef(annotations);
   annotationsRef.current = annotations;
+  const initialProgressRef = useRef<ReadingPosition | null>(initialProgress);
+  const restoredRef = useRef(false);
+  const restoringRef = useRef(false);
+  const saveTimerRef = useRef<number | null>(null);
+  const positionRafRef = useRef<number | null>(null);
+  const pendingPositionRef = useRef<ReadingPosition | null>(null);
+  const lastSavedPositionRef = useRef<string | null>(null);
 
   const kind = useMemo(
     () => getUploadKind(upload.mimeType, upload.name),
@@ -284,6 +320,197 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   );
 
   const backHref = `/dashboard/${workspaceId}/${folderId}`;
+  const canPinNote = kind === 'pdf' || kind === 'text' || kind === 'document';
+
+  useEffect(() => {
+    if (initialProgressRef.current) return;
+    try {
+      const raw = window.localStorage.getItem(`reader-progress:${upload.id}`);
+      if (!raw) return;
+      const parsed = parseReadingPosition(JSON.parse(raw));
+      if (parsed) initialProgressRef.current = parsed;
+    } catch {
+      // Ignore unavailable or malformed local storage.
+    }
+  }, [upload.id]);
+
+  useEffect(() => {
+    if (!resumedLabel) return;
+    const timer = window.setTimeout(() => setResumedLabel(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [resumedLabel]);
+
+  useEffect(() => {
+    if (!placingNote) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPlacingNote(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [placingNote]);
+
+  const handleReaderReady = useCallback(() => {
+    if (restoredRef.current) return;
+    const progress = initialProgressRef.current;
+    restoredRef.current = true;
+    if (!progress) return;
+    const root = viewerRef.current;
+    if (!root) return;
+    restoringRef.current = true;
+    window.setTimeout(() => {
+      const currentRoot = viewerRef.current;
+      if (!currentRoot) {
+        restoringRef.current = false;
+        return;
+      }
+      if (progress.type === 'pdf' && kind === 'pdf') {
+        const pageEl = currentRoot.querySelector<HTMLElement>(
+          `[data-pdf-page="${progress.page}"]`
+        );
+        if (pageEl) {
+          const rootRect = currentRoot.getBoundingClientRect();
+          const pageRect = pageEl.getBoundingClientRect();
+          const delta =
+            pageRect.top -
+            rootRect.top +
+            progress.ratio * pageRect.height -
+            16;
+          currentRoot.scrollTop = Math.max(0, currentRoot.scrollTop + delta);
+          setResumedLabel(`page ${progress.page}`);
+        }
+      } else if (
+        progress.type === 'text' &&
+        (kind === 'text' || kind === 'document')
+      ) {
+        const maxScroll = Math.max(
+          0,
+          currentRoot.scrollHeight - currentRoot.clientHeight
+        );
+        currentRoot.scrollTop = progress.ratio * maxScroll;
+        if (progress.ratio > 0.01) {
+          setResumedLabel('where you left off');
+        }
+      } else if (
+        progress.type === 'scroll' &&
+        kind !== 'pdf' &&
+        kind !== 'text' &&
+        kind !== 'document'
+      ) {
+        const maxScroll = Math.max(
+          0,
+          currentRoot.scrollHeight - currentRoot.clientHeight
+        );
+        currentRoot.scrollTop = progress.ratio * maxScroll;
+        if (progress.ratio > 0.01) {
+          setResumedLabel('where you left off');
+        }
+      }
+      window.setTimeout(() => {
+        restoringRef.current = false;
+      }, 260);
+    }, 140);
+  }, [kind]);
+
+  useEffect(() => {
+    if (kind === 'pdf' || kind === 'text' || kind === 'document') return;
+    if (kind === 'image') return;
+    const timer = window.setTimeout(handleReaderReady, 120);
+    return () => window.clearTimeout(timer);
+  }, [kind, handleReaderReady]);
+
+  const handleScroll = useCallback(() => {
+    if (restoringRef.current) return;
+    if (positionRafRef.current !== null) return;
+    positionRafRef.current = window.requestAnimationFrame(() => {
+      positionRafRef.current = null;
+      const root = viewerRef.current;
+      if (!root || restoringRef.current) return;
+      let pos: ReadingPosition;
+      if (kind === 'pdf') {
+        const pages = Array.from(
+          root.querySelectorAll<HTMLElement>('[data-pdf-page]')
+        );
+        if (!pages.length) return;
+        const rootRect = root.getBoundingClientRect();
+        const anchorY = rootRect.top + Math.min(140, rootRect.height / 3);
+        let current = pages[0];
+        for (const pageEl of pages) {
+          const rect = pageEl.getBoundingClientRect();
+          if (rect.top <= anchorY) current = pageEl;
+          else break;
+        }
+        const rect = current.getBoundingClientRect();
+        const page = Number(current.dataset.pdfPage) || 1;
+        const ratio = Math.min(
+          1,
+          Math.max(0, (anchorY - rect.top) / Math.max(1, rect.height))
+        );
+        pos = { type: 'pdf', page, ratio };
+      } else {
+        const maxScroll = Math.max(1, root.scrollHeight - root.clientHeight);
+        const ratio = Math.min(1, Math.max(0, root.scrollTop / maxScroll));
+        pos =
+          kind === 'text' || kind === 'document'
+            ? { type: 'text', ratio }
+            : { type: 'scroll', ratio };
+      }
+      pendingPositionRef.current = pos;
+      try {
+        window.localStorage.setItem(
+          `reader-progress:${upload.id}`,
+          JSON.stringify(pos)
+        );
+      } catch {
+        // Ignore storage quota errors.
+      }
+      setPositionStatus('saving');
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        const toSave = pendingPositionRef.current;
+        if (!toSave) return;
+        const key = JSON.stringify(toSave);
+        if (lastSavedPositionRef.current === key) {
+          setPositionStatus('saved');
+          return;
+        }
+        lastSavedPositionRef.current = key;
+        void saveReadingProgress(upload.id, toSave)
+          .then((result) => {
+            if (result.error) {
+              lastSavedPositionRef.current = null;
+              setPositionStatus('idle');
+            } else {
+              setPositionStatus('saved');
+            }
+          })
+          .catch(() => {
+            lastSavedPositionRef.current = null;
+            setPositionStatus('idle');
+          });
+      }, 650);
+    });
+  }, [kind, upload.id]);
+
+  useEffect(() => {
+    return () => {
+      if (positionRafRef.current !== null) {
+        window.cancelAnimationFrame(positionRafRef.current);
+      }
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        const toSave = pendingPositionRef.current;
+        if (
+          toSave &&
+          JSON.stringify(toSave) !== lastSavedPositionRef.current
+        ) {
+          void saveReadingProgress(upload.id, toSave).catch(() => undefined);
+        }
+      }
+    };
+  }, [upload.id]);
 
   // Hide the floating highlight toolbar whenever the user clears the selection.
   useEffect(() => {
@@ -304,7 +531,7 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
       const root = viewerRef.current;
       if (!root) return;
       let target = root.querySelector<HTMLElement>(
-        `[data-reader-highlight="${annotation.id}"]`
+        `[data-reader-highlight="${annotation.id}"], [data-reader-marker="${annotation.id}"]`
       );
       if (!target && typeof annotation.page === 'number') {
         target = root.querySelector<HTMLElement>(
@@ -369,9 +596,114 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
     }
   };
 
-  const handleSelect = useCallback((selection: ReaderSelection) => {
-    setPendingSelection(selection);
-  }, []);
+  const handleSelect = useCallback(
+    (selection: ReaderSelection) => {
+      if (placingNote) return;
+      setPendingSelection(selection);
+    },
+    [placingNote]
+  );
+
+  const handleNoteClick = useCallback(
+    (annotation: DocumentAnnotation) => {
+      setShowPanel(true);
+      focusAnnotation(annotation);
+    },
+    [focusAnnotation]
+  );
+
+  const handleViewerClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!placingNote) return;
+    const target = event.target as HTMLElement;
+    if (
+      target.closest(
+        'button, a, input, textarea, select, [data-reader-marker]'
+      )
+    ) {
+      return;
+    }
+
+    const pageEl = target.closest<HTMLElement>('[data-pdf-page]');
+    if (pageEl) {
+      const rect = pageEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = Math.min(
+        1,
+        Math.max(0, (event.clientX - rect.left) / rect.width)
+      );
+      const y = Math.min(
+        1,
+        Math.max(0, (event.clientY - rect.top) / rect.height)
+      );
+      const pageNumber = Number(pageEl.dataset.pdfPage) || 1;
+      setNoteSelection({
+        page: pageNumber,
+        quote: '',
+        anchor: { point: { x, y } },
+        rect: null,
+      });
+      setPendingSelection(null);
+      setPlacingNote(false);
+      setShowPanel(true);
+      window.setTimeout(() => noteInputRef.current?.focus(), 80);
+      return;
+    }
+
+    const textRoot = target.closest<HTMLElement>('[data-reader-text-root]');
+    if (textRoot) {
+      const docAny = document as any;
+      let caretRange: Range | null = null;
+      if (typeof docAny.caretRangeFromPoint === 'function') {
+        caretRange = docAny.caretRangeFromPoint(
+          event.clientX,
+          event.clientY
+        );
+      } else if (typeof docAny.caretPositionFromPoint === 'function') {
+        const position = docAny.caretPositionFromPoint(
+          event.clientX,
+          event.clientY
+        );
+        if (position?.offsetNode) {
+          try {
+            caretRange = document.createRange();
+            caretRange.setStart(position.offsetNode, position.offset);
+            caretRange.collapse(true);
+          } catch {
+            caretRange = null;
+          }
+        }
+      }
+      if (!caretRange || !textRoot.contains(caretRange.startContainer)) return;
+      let offset = 0;
+      try {
+        const prefixRange = document.createRange();
+        prefixRange.selectNodeContents(textRoot);
+        prefixRange.setEnd(
+          caretRange.startContainer,
+          caretRange.startOffset
+        );
+        offset = prefixRange.toString().length;
+      } catch {
+        return;
+      }
+      setNoteSelection({
+        page: null,
+        quote: '',
+        anchor: { text: { start: offset, end: offset } },
+        rect: null,
+      });
+      setPendingSelection(null);
+      setPlacingNote(false);
+      setShowPanel(true);
+      window.setTimeout(() => noteInputRef.current?.focus(), 80);
+    }
+  };
+
+  const togglePlacingNote = () => {
+    setPendingSelection(null);
+    clearBrowserSelection();
+    setPlacingNote((value) => !value);
+  };
 
   const handleCreateHighlight = useCallback(
     async (color: AnnotationColor) => {
@@ -576,6 +908,8 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
             annotations={annotations}
             activeAnnotationId={activeId}
             onSelect={handleSelect}
+            onNoteClick={handleNoteClick}
+            onReady={handleReaderReady}
           />
         );
       case 'text':
@@ -587,6 +921,8 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
             annotations={annotations}
             activeAnnotationId={activeId}
             onSelect={handleSelect}
+            onNoteClick={handleNoteClick}
+            onReady={handleReaderReady}
           />
         );
       case 'image':
@@ -596,6 +932,7 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
             <img
               src={publicUrl}
               alt={upload.name}
+              onLoad={handleReaderReady}
               className="max-h-full max-w-full rounded-lg object-contain shadow-card"
             />
           </div>
@@ -659,6 +996,39 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {positionStatus !== 'idle' && (
+            <span className="hidden items-center gap-1 pr-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
+              {positionStatus === 'saving' ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Saving position…
+                </>
+              ) : (
+                <>
+                  <Check className="h-3 w-3 text-emerald-600" />
+                  Position saved
+                </>
+              )}
+            </span>
+          )}
+          {canPinNote && (
+            <button
+              type="button"
+              onClick={togglePlacingNote}
+              title="Click anywhere in the document to pin a note"
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium transition-colors sm:px-2.5',
+                placingNote
+                  ? 'bg-brand-soft text-brand-deep'
+                  : 'text-muted-foreground hover:bg-ink/5 hover:text-ink'
+              )}
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {placingNote ? 'Click document…' : 'Pin note'}
+              </span>
+            </button>
+          )}
           <a
             href={downloadUrl}
             download={upload.name}
@@ -694,10 +1064,36 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {placingNote && (
+        <div className="flex shrink-0 items-center justify-center gap-2 border-b border-brand/25 bg-brand-soft px-3 py-1.5 text-center text-[11.5px] font-medium text-brand-deep">
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
+          Click anywhere in the document to pin a note
+          <button
+            type="button"
+            onClick={() => setPlacingNote(false)}
+            className="rounded-md px-1.5 py-0.5 underline decoration-brand-deep/40 hover:no-underline"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+        {resumedLabel && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2">
+            <span className="whitespace-nowrap rounded-full border border-line bg-surface/95 px-3 py-1.5 text-[11.5px] font-medium text-ink shadow-pill backdrop-blur">
+              Resumed on {resumedLabel}
+            </span>
+          </div>
+        )}
         <div
           ref={viewerRef}
-          className="relative min-h-0 flex-1 overflow-auto bg-surface-muted"
+          onScroll={handleScroll}
+          onClick={handleViewerClick}
+          className={cn(
+            'relative min-h-0 flex-1 overflow-auto bg-surface-muted',
+            placingNote && 'reader-pinning cursor-crosshair'
+          )}
         >
           {renderViewer()}
         </div>
@@ -716,7 +1112,7 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
                   <Highlighter className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
                   <p className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
                     <span className="block max-h-[32px] overflow-hidden break-words">
-                      “{noteSelection.quote}”
+                      {describeSelection(noteSelection)}
                     </span>
                   </p>
                   <button

@@ -5,6 +5,7 @@ import DocumentReader from '@/components/reader/document-reader';
 import { getFolderDetails } from '@/lib/supabase/queries';
 import { getFolderUploadDetails } from '@/lib/supabase/uploads';
 import { getUploadAnnotations } from '@/lib/supabase/annotations';
+import { getReadingProgress } from '@/lib/supabase/reading-progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +27,10 @@ const UploadReaderPage = async ({
     );
   }
 
-  const [folderResult, annotationsResult] = await Promise.all([
+  const [folderResult, annotationsResult, progressResult] = await Promise.all([
     getFolderDetails(params.folderId),
     getUploadAnnotations(params.uploadId),
+    getReadingProgress(params.uploadId),
   ]);
 
   const folderTitle = folderResult.data?.[0]?.title || 'Folder';
@@ -40,6 +42,7 @@ const UploadReaderPage = async ({
       folderTitle={folderTitle}
       upload={upload}
       initialAnnotations={annotationsResult.data || []}
+      initialProgress={progressResult.data || null}
     />
   );
 };

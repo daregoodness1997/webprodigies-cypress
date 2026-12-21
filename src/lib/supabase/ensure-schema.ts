@@ -42,6 +42,13 @@ const statements = [
     on "public"."document_annotations" ("upload_id")`,
   `create index if not exists "document_annotations_workspace_id_idx"
     on "public"."document_annotations" ("workspace_id")`,
+  `create table if not exists "public"."reading_progress" (
+    "upload_id" uuid not null references "public"."folder_uploads"("id") on delete cascade,
+    "user_id" uuid not null,
+    "position" jsonb not null,
+    "updated_at" timestamp with time zone default now() not null,
+    primary key ("upload_id", "user_id")
+  )`,
   `create table if not exists "public"."goals" (
     "id" uuid primary key default gen_random_uuid() not null,
     "created_at" timestamp with time zone default now() not null,
@@ -127,6 +134,7 @@ const statements = [
 const requiredTables = [
   'folder_uploads',
   'document_annotations',
+  'reading_progress',
   'goals',
   'checklist_items',
   'day_themes',
@@ -144,6 +152,7 @@ const countExistingTables = async (client: ReturnType<typeof getRawSqlClient>) =
       and table_name in (
         'folder_uploads',
         'document_annotations',
+        'reading_progress',
         'goals',
         'checklist_items',
         'day_themes',

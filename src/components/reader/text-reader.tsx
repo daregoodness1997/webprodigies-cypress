@@ -21,6 +21,8 @@ interface TextReaderProps {
   annotations: DocumentAnnotation[];
   activeAnnotationId: string | null;
   onSelect: (selection: ReaderSelection) => void;
+  onNoteClick: (annotation: DocumentAnnotation) => void;
+  onReady?: () => void;
 }
 
 const sanitizeHtml = (html: string): string => {
@@ -59,6 +61,8 @@ const TextReader: React.FC<TextReaderProps> = ({
   annotations,
   activeAnnotationId,
   onSelect,
+  onNoteClick,
+  onReady,
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const extension = getFileExtension(upload.name);
@@ -144,6 +148,35 @@ const TextReader: React.FC<TextReaderProps> = ({
     [textHighlights, activeAnnotationId]
   );
 
+  const textNotes = useMemo(
+    () =>
+      annotations
+        .filter(
+          (annotation) =>
+            annotation.kind === 'note' &&
+            !!annotation.anchor?.text &&
+            typeof annotation.anchor.text.start === 'number'
+        )
+        .sort(
+          (a, b) =>
+            (a.anchor?.text?.start ?? 0) - (b.anchor?.text?.start ?? 0)
+        ),
+    [annotations]
+  );
+
+  const markerKey = useMemo(
+    () =>
+      textNotes
+        .map(
+          (annotation) =>
+            `${annotation.id}:${annotation.color}:${annotation.anchor?.text?.start}:${
+              annotation.id === activeAnnotationId ? '1' : '0'
+            }`
+        )
+        .join('|'),
+    [textNotes, activeAnnotationId]
+  );
+
   useEffect(() => {
     const container = contentRef.current;
     if (!container || loading || error) return;
@@ -201,10 +234,75 @@ const TextReader: React.FC<TextReaderProps> = ({
         node = nextNode;
       }
     });
+    textNotes.forEach((annotation) => {
+      const anchor = annotation.anchor?.text;
+      if (!anchor) return;
+      const offset = Math.max(0, anchor.start);
+      const color = getHighlightColor(annotation.color);
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      let cursor = 0;
+      let targetNode: Text | null = null;
+      let targetOffset = 0;
+      let node = walker.nextNode() as Text | null;
+      while (node) {
+        const length = node.data.length;
+        if (offset <= cursor + length) {
+          targetNode = node;
+          targetOffset = offset - cursor;
+          break;
+        }
+        cursor += length;
+        node = walker.nextNode() as Text | null;
+      }
+
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.dataset.readerMarker = annotation.id;
+      marker.className = cn(
+        'reader-note-marker',
+        annotation.id === activeAnnotationId && 'reader-note-marker-active'
+      );
+      marker.style.backgroundColor = color.dot;
+      marker.setAttribute(
+        'aria-label',
+        annotation.body ? `Note: ${annotation.body}` : 'Pinned note'
+      );
+      marker.title = annotation.body || 'Pinned note';
+      marker.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg>';
+      marker.addEventListener('mousedown', (event) => event.stopPropagation());
+      marker.addEventListener('click', (event) => {
+        event.stopPropagation();
+        onNoteClick(annotation);
+      });
+
+      if (targetNode) {
+        const range = document.createRange();
+        range.setStart(targetNode, targetOffset);
+        range.collapse(true);
+        try {
+          range.insertNode(marker);
+        } catch {
+          // Skip a pin that cannot be placed in this node.
+        }
+      } else {
+        container.appendChild(marker);
+      }
+    });
+
+    onReady?.();
+
     // Only re-render the DOM when content or highlight anchors/colours change;
     // note bodies update without touching the document DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, mode, loading, error, highlightKey]);
+  }, [
+    content,
+    mode,
+    loading,
+    error,
+    highlightKey,
+    markerKey,
+  ]);
 
   const handleSelection = () => {
     window.setTimeout(() => {
@@ -292,6 +390,7 @@ const TextReader: React.FC<TextReaderProps> = ({
         ) : null}
         <div
           ref={contentRef}
+          data-reader-text-root
           onMouseUp={handleSelection}
           onKeyUp={handleSelection}
           onTouchEnd={handleSelection}

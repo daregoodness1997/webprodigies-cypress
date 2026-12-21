@@ -58,6 +58,22 @@ const parseAnchor = (value: unknown): AnnotationAnchor | null => {
       }));
     return rects.length ? { rects } : null;
   }
+  if (anchor.point) {
+    const { x, y } = anchor.point;
+    if (
+      typeof x === 'number' &&
+      typeof y === 'number' &&
+      Number.isFinite(x) &&
+      Number.isFinite(y)
+    ) {
+      return {
+        point: {
+          x: Math.min(1, Math.max(0, x)),
+          y: Math.min(1, Math.max(0, y)),
+        },
+      };
+    }
+  }
   if (anchor.text) {
     const start = anchor.text.start;
     const end = anchor.text.end;
@@ -66,12 +82,14 @@ const parseAnchor = (value: unknown): AnnotationAnchor | null => {
       typeof end === 'number' &&
       Number.isFinite(start) &&
       Number.isFinite(end) &&
-      end > start
+      end >= start
     ) {
+      const safeStart = Math.max(0, Math.floor(start));
+      const safeEnd = Math.max(safeStart, Math.floor(end));
       return {
         text: {
-          start: Math.max(0, Math.floor(start)),
-          end: Math.max(0, Math.floor(end)),
+          start: safeStart,
+          end: safeEnd,
         },
       };
     }

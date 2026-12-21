@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -190,6 +191,26 @@ export const documentAnnotations = pgTable('document_annotations', {
   body: text('body'),
   anchor: jsonb('anchor'),
 });
+
+export const readingProgress = pgTable(
+  'reading_progress',
+  {
+    uploadId: uuid('upload_id')
+      .notNull()
+      .references(() => folderUploads.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull(),
+    position: jsonb('position').notNull(),
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+      mode: 'string',
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pk: primaryKey(table.uploadId, table.userId),
+  })
+);
 
 export const goals = pgTable('goals', {
   id: uuid('id').defaultRandom().primaryKey().notNull(),

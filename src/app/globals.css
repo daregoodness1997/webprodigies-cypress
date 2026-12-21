@@ -332,3 +332,36 @@ html.dark {
 .reader-doc-html > :last-child {
   margin-bottom: 0;
 }
+
+/* Notes pinned at a point in the document */
+.reader-pinning [data-pdf-page],
+.reader-pinning [data-pdf-page] * {
+  cursor: crosshair !important;
+}
+
+.reader-note-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin: 0 1px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+  cursor: pointer;
+  vertical-align: super;
+  line-height: 0;
+  transform: translateY(-2px);
+  transition: transform 0.12s ease;
+}
+
+.reader-note-marker:hover {
+  transform: translateY(-3px) scale(1.08);
+}
+
+.reader-note-marker-active {
+  outline: 2px solid rgba(15, 23, 42, 0.55);
+  outline-offset: 1px;
+}

@@ -70,9 +70,16 @@ export type TextHighlightAnchor = {
   suffix?: string;
 };
 
+/** Normalised (0..1) point on a PDF page for pinned notes. */
+export type AnnotationPoint = {
+  x: number;
+  y: number;
+};
+
 export type AnnotationAnchor = {
   rects?: PdfHighlightRect[];
   text?: TextHighlightAnchor;
+  point?: AnnotationPoint;
 };
 
 export type DocumentAnnotation = {
@@ -105,7 +112,8 @@ export const isTextHighlight = (
   annotation.kind === 'highlight' &&
   !!annotation.anchor?.text &&
   typeof annotation.anchor.text.start === 'number' &&
-  typeof annotation.anchor.text.end === 'number';
+  typeof annotation.anchor.text.end === 'number' &&
+  annotation.anchor.text.end > annotation.anchor.text.start;
 
 export const isPdfHighlight = (
   annotation: DocumentAnnotation
