@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { v4 } from 'uuid';
 import {
-  AlertCircle,
+  BookOpen,
   Download,
   File as FileIcon,
   FileArchive,
@@ -31,12 +32,9 @@ import {
 } from '@/lib/file-utils';
 import { useToast } from '@/components/ui/use-toast';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const MAX_TEXT_PREVIEW_CHARS = 200000;
 
 interface FolderUploadsProps {
   workspaceId: string;
@@ -54,6 +52,7 @@ const UploadKindIcon: React.FC<{ kind: UploadKind; className?: string }> = ({
       return <FileImage className={className} />;
     case 'pdf':
     case 'text':
+    case 'document':
       return <FileText className={className} />;
     case 'video':
       return <FileVideo className={className} />;
@@ -84,17 +83,12 @@ const FolderUploads: React.FC<FolderUploadsProps> = ({
   onUploadsChange,
 }) => {
   const supabase = createClientComponentClient();
+  const router = useRouter();
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [preview, setPreview] = useState<FolderUpload | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FolderUpload | null>(null);
-  const [textPreview, setTextPreview] = useState<{
-    loading: boolean;
-    content: string;
-    error: string | null;
-  }>({ loading: false, content: '', error: null });
 
   const getPublicUrl = useCallback(
     (upload: FolderUpload) =>
@@ -113,49 +107,11 @@ const FolderUploads: React.FC<FolderUploadsProps> = ({
     [supabase]
   );
 
-  const previewUrl = useMemo(
-    () => (preview ? getPublicUrl(preview) : ''),
-    [preview, getPublicUrl]
-  );
-  const previewKind = preview
-    ? getUploadKind(preview.mimeType, preview.name)
-    : 'other';
-
-  useEffect(() => {
-    if (!preview || previewKind !== 'text') {
-      setTextPreview({ loading: false, content: '', error: null });
-      return;
-    }
-    let cancelled = false;
-    const controller = new AbortController();
-    setTextPreview({ loading: true, content: '', error: null });
-    fetch(previewUrl, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Could not load file');
-        return response.text();
-      })
-      .then((text) => {
-        if (!cancelled) {
-          setTextPreview({
-            loading: false,
-            content: text.slice(0, MAX_TEXT_PREVIEW_CHARS),
-            error: null,
-          });
-        }
-      })
-      .catch((error) => {
-        if (error?.name === 'AbortError' || cancelled) return;
-        setTextPreview({
-          loading: false,
-          content: '',
-          error: 'Could not preview this file.',
-        });
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [preview, previewKind, previewUrl]);
+  const openReader = (upload: FolderUpload) => {
+    router.push(
+      `/dashboard/${workspaceId}/${folderId}/uploads/${upload.id}`
+    );
+  };
 
   const handleFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -415,8 +371,8 @@ const FolderUploads: React.FC<FolderUploadsProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => setPreview(upload)}
-                    title={`Preview ${upload.name}`}
+                    onClick={() => openReader(upload)}
+                    title={`Open ${upload.name} in reader`}
                     className="relative flex h-32 w-full items-center justify-center overflow-hidden bg-surface-muted text-muted-foreground transition-colors hover:bg-ink/[0.04]"
                   >
                     {kind === 'image' ? (
@@ -452,10 +408,11 @@ const FolderUploads: React.FC<FolderUploadsProps> = ({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setPreview(upload)}
-                        className="inline-flex h-7 items-center rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+                        onClick={() => openReader(upload)}
+                        className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
                       >
-                        Preview
+                        <BookOpen className="h-3.5 w-3.5" />
+                        Read
                       </button>
                       <a
                         href={getDownloadUrl(upload)}
@@ -484,115 +441,6 @@ const FolderUploads: React.FC<FolderUploadsProps> = ({
           </div>
         )}
       </div>
-
-      <Dialog
-        open={!!preview}
-        onOpenChange={(open) => {
-          if (!open) setPreview(null);
-        }}
-      >
-        <DialogContent className="max-w-3xl p-4 sm:p-5">
-          <DialogHeader className="pr-8">
-            <DialogTitle className="truncate text-[15px] font-semibold">
-              {preview?.name}
-            </DialogTitle>
-            {preview && (
-              <p className="text-xs text-muted-foreground">
-                {getUploadKindLabel(previewKind, preview.name)} ·{' '}
-                {formatBytes(Number(preview.size))}
-              </p>
-            )}
-          </DialogHeader>
-
-          {preview && (
-            <div className="overflow-hidden rounded-xl border border-line bg-surface-muted">
-              {previewKind === 'image' && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewUrl}
-                  alt={preview.name}
-                  className="mx-auto max-h-[70vh] w-auto object-contain"
-                />
-              )}
-              {previewKind === 'pdf' && (
-                <iframe
-                  src={`${previewUrl}#toolbar=1&view=FitH`}
-                  title={preview.name}
-                  className="h-[68vh] w-full bg-white"
-                />
-              )}
-              {previewKind === 'video' && (
-                <video
-                  src={previewUrl}
-                  controls
-                  className="max-h-[68vh] w-full bg-black"
-                />
-              )}
-              {previewKind === 'audio' && (
-                <div className="p-6">
-                  <audio src={previewUrl} controls className="w-full" />
-                </div>
-              )}
-              {previewKind === 'text' && (
-                <>
-                  {textPreview.loading ? (
-                    <div className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading preview…
-                    </div>
-                  ) : textPreview.error ? (
-                    <div className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-                      <AlertCircle className="h-4 w-4" />
-                      {textPreview.error}
-                    </div>
-                  ) : (
-                    <pre className="max-h-[68vh] overflow-auto whitespace-pre-wrap break-words p-4 text-left text-xs leading-relaxed text-ink">
-                      {textPreview.content}
-                    </pre>
-                  )}
-                </>
-              )}
-              {previewKind === 'archive' || previewKind === 'other' ? (
-                <div className="flex flex-col items-center justify-center gap-2 p-10 text-center">
-                  <UploadKindIcon
-                    kind={previewKind}
-                    className="h-8 w-8 text-muted-foreground"
-                  />
-                  <p className="text-[13px] font-medium text-ink">
-                    No in-app preview for this file type
-                  </p>
-                  <p className="max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-                    Download the file to open it with an app on your device.
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2">
-            {preview && (
-              <Button asChild size="sm" variant="outline">
-                <a
-                  href={getDownloadUrl(preview)}
-                  download={preview.name}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Download
-                </a>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setPreview(null)}
-            >
-              Close
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <ConfirmDialog
         open={!!deleteTarget}

@@ -4,6 +4,7 @@ export type UploadKind =
   | 'video'
   | 'audio'
   | 'text'
+  | 'document'
   | 'archive'
   | 'other';
 
@@ -58,6 +59,16 @@ export const getUploadKind = (
     return 'text';
   }
   if (
+    mime === 'application/msword' ||
+    mime ===
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    mime === 'application/rtf' ||
+    mime === 'application/vnd.oasis.opendocument.text' ||
+    ['doc', 'docx', 'rtf', 'odt'].includes(extension)
+  ) {
+    return 'document';
+  }
+  if (
     ['application/zip', 'application/x-rar-compressed', 'application/x-7z-compressed', 'application/gzip', 'application/x-tar'].includes(mime) ||
     archiveExtensions.includes(`.${extension}`)
   ) {
@@ -78,6 +89,8 @@ export const getUploadKindLabel = (kind: UploadKind, name?: string | null) => {
       return 'Audio';
     case 'text':
       return 'Text';
+    case 'document':
+      return 'Document';
     case 'archive':
       return 'Archive';
     default: {

@@ -163,6 +163,34 @@ export const folderUploads = pgTable('folder_uploads', {
   size: bigint('size', { mode: 'number' }).notNull().default(0),
 });
 
+export const documentAnnotations = pgTable('document_annotations', {
+  id: uuid('id').defaultRandom().primaryKey().notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', {
+    withTimezone: true,
+    mode: 'string',
+  })
+    .defaultNow()
+    .notNull(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  uploadId: uuid('upload_id')
+    .notNull()
+    .references(() => folderUploads.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull().default('highlight'),
+  color: text('color').notNull().default('yellow'),
+  page: integer('page'),
+  quote: text('quote'),
+  body: text('body'),
+  anchor: jsonb('anchor'),
+});
+
 export const goals = pgTable('goals', {
   id: uuid('id').defaultRandom().primaryKey().notNull(),
   createdAt: timestamp('created_at', {

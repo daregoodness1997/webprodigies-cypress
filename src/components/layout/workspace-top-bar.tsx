@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookMarked,
+  BookOpen,
   CalendarDays,
   Check,
   ChevronRight,
@@ -106,12 +107,15 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
     isMindMapPage ||
     isReferencesPage;
 
+  const readerUploadId =
+    nestedSegment === 'uploads' && segments[4] ? segments[4] : null;
+
   const activeFolder =
     sectionSegment && !isSpecialSection
       ? mergedFolders.find((folder) => folder.id === sectionSegment)
       : undefined;
   const activeFile =
-    activeFolder && nestedSegment
+    activeFolder && nestedSegment && !readerUploadId
       ? mergedFiles.find(
           (file) =>
             file.id === nestedSegment && file.folderId === activeFolder.id
@@ -214,7 +218,17 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
       current: !nestedSegment,
     });
 
-    if (nestedSegment) {
+    if (readerUploadId) {
+      crumbs.push({
+        key: 'reader',
+        label: 'Reader',
+        href: `${workspaceHref}/${sectionSegment}/uploads/${readerUploadId}`,
+        icon: (
+          <BookOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+        ),
+        current: true,
+      });
+    } else if (nestedSegment) {
       crumbs.push({
         key: 'file',
         label: activeFile?.title || 'Note',

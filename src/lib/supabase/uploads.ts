@@ -7,6 +7,19 @@ import { folderUploads } from '../../../migrations/schema';
 import { ensureAppSchema } from './ensure-schema';
 import { FolderUpload } from './supabase.types';
 
+const toIsoString = (value: unknown): string => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+  return typeof value === 'string' ? value : '';
+};
+
+const normalizeUpload = (row: any): FolderUpload => ({
+  ...row,
+  createdAt: toIsoString(row.createdAt),
+  size: Number(row.size ?? 0),
+});
+
 export type NewFolderUploadInput = {
   id: string;
   workspaceId: string;
@@ -30,7 +43,7 @@ export const getFolderUploads = async (folderId: string) => {
       .from(folderUploads)
       .where(eq(folderUploads.folderId, folderId))
       .orderBy(desc(folderUploads.createdAt))) as FolderUpload[];
-    return { data: rows, error: null };
+    return { data: rows.map(normalizeUpload), error: null };
   } catch (error) {
     console.log('Could not load folder uploads', error);
     return { data: [] as FolderUpload[], error: 'Could not load uploaded files' };
@@ -49,7 +62,7 @@ export const getWorkspaceUploads = async (workspaceId: string) => {
       .from(folderUploads)
       .where(eq(folderUploads.workspaceId, workspaceId))
       .orderBy(desc(folderUploads.createdAt))) as FolderUpload[];
-    return { data: rows, error: null };
+    return { data: rows.map(normalizeUpload), error: null };
   } catch (error) {
     console.log('Could not load workspace uploads', error);
     return {
@@ -89,10 +102,32 @@ export const createFolderUpload = async (upload: NewFolderUploadInput) => {
       })
       .returning();
 
-    return { data: (created[0] as FolderUpload) || null, error: null };
+    return {
+      data: created[0] ? normalizeUpload(created[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not save folder upload', error);
     return { data: null, error: 'Could not save the uploaded file' };
+  }
+};
+
+export const getFolderUploadDetails = async (uploadId: string) => {
+  if (!validate(uploadId)) {
+    return { data: [] as FolderUpload[], error: 'Invalid file id' };
+  }
+
+  try {
+    await ensureAppSchema();
+    const rows = (await db
+      .select()
+      .from(folderUploads)
+      .where(eq(folderUploads.id, uploadId))
+      .limit(1)) as FolderUpload[];
+    return { data: rows.map(normalizeUpload), error: null };
+  } catch (error) {
+    console.log('Could not load uploaded file', error);
+    return { data: [] as FolderUpload[], error: 'Could not load uploaded file' };
   }
 };
 
