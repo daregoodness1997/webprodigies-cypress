@@ -12,6 +12,7 @@ import { File, Folder, User, workspace } from './supabase.types';
 import { and, eq, ilike, inArray, notExists, or } from 'drizzle-orm';
 import { collaborators } from './schema';
 import { ensureAppSchema } from './ensure-schema';
+import { getFolderDescendantIds } from '@/lib/folder-tree';
 import { revalidatePath } from 'next/cache';
 
 export const createWorkspace = async (workspace: workspace) => {
@@ -129,18 +130,66 @@ export const deleteFile = async (fileId: string) => {
   }
 };
 
+const getFolderTreeScope = async (folderId: string) => {
+  const rootRows = await db
+    .select({ workspaceId: folders.workspaceId })
+    .from(folders)
+    .where(eq(folders.id, folderId))
+    .limit(1);
+  if (!rootRows.length) return null;
+  const workspaceId = rootRows[0].workspaceId;
+  const workspaceFolders = await db
+    .select({
+      id: folders.id,
+      parentFolderId: folders.parentFolderId,
+    })
+    .from(folders)
+    .where(eq(folders.workspaceId, workspaceId));
+  return {
+    workspaceId,
+    folderIds: [
+      folderId,
+      ...getFolderDescendantIds(folderId, workspaceFolders),
+    ],
+  };
+};
+
+export const setFolderTrash = async (
+  folderId: string,
+  inTrash: string | null
+) => {
+  if (!validate(folderId)) return { data: null, error: 'Error' };
+  try {
+    await ensureAppSchema();
+    const scope = await getFolderTreeScope(folderId);
+    if (!scope) return { data: null, error: 'Error' };
+    await db
+      .update(folders)
+      .set({ inTrash })
+      .where(inArray(folders.id, scope.folderIds));
+    return { data: null, error: null };
+  } catch (error) {
+    console.log(error);
+    return { data: null, error: 'Error' };
+  }
+};
+
 export const deleteFolder = async (folderId: string) => {
   if (!folderId) return { data: null, error: 'Error' };
   try {
+    await ensureAppSchema();
+    const scope = await getFolderTreeScope(folderId);
+    if (!scope) return { data: null, error: 'Error' };
     const folderFiles = (await db
       .select({ id: files.id })
       .from(files)
-      .where(eq(files.folderId, folderId))) as { id: string }[];
+      .where(inArray(files.folderId, scope.folderIds))) as { id: string }[];
     await deleteLinksForItems(
       'file',
       folderFiles.map((file) => file.id)
     );
-    await deleteLinksForItems('folder', [folderId]);
+    await deleteLinksForItems('folder', scope.folderIds);
+    // Descendant folders and files are removed by the cascade FK.
     await db.delete(folders).where(eq(folders.id, folderId));
     return { data: null, error: null };
   } catch (error) {

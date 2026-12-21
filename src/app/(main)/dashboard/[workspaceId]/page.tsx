@@ -27,6 +27,11 @@ import { getDayThemes } from '@/lib/supabase/day-themes';
 import TodayThemeBadge from '@/components/calendar/today-theme-badge';
 import { File, Folder, FolderUpload } from '@/lib/supabase/supabase.types';
 import {
+  buildFolderTree,
+  flattenFolderTree,
+  getVisibleFolders,
+} from '@/lib/folder-tree';
+import {
   formatBytes,
   getUploadKind,
   getUploadKindLabel,
@@ -66,9 +71,10 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
   const workspace = workspaceResult.data?.[0];
   if (!workspace) redirect('/dashboard');
 
-  const folders = ((foldersResult.data || []) as Folder[]).filter(
-    (folder) => !folder.inTrash
+  const folders = getVisibleFolders(
+    (foldersResult.data || []) as Folder[]
   );
+  const folderTree = flattenFolderTree(buildFolderTree(folders));
   const files = ((filesResult.data || []) as File[]).filter(
     (file) => !file.inTrash
   );
@@ -188,7 +194,7 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
                   Folders
                 </h2>
                 <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  Open a folder to see its notes and uploads
+                  Open a folder to see its subfolders, notes and uploads
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-ink/[0.04] px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -198,11 +204,14 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
 
             {folders.length ? (
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
-                {folders.map((folder) => {
+                {folderTree.map(({ folder, depth, descendantCount }) => {
                   const folderNoteCount =
                     filesByFolder.get(folder.id)?.length || 0;
                   const folderUploadCount =
                     uploadsByFolder.get(folder.id)?.length || 0;
+                  const parent = folder.parentFolderId
+                    ? folderById.get(folder.parentFolderId)
+                    : undefined;
                   return (
                     <Link
                       key={folder.id}
@@ -217,11 +226,22 @@ const Workspace = async ({ params }: { params: { workspaceId: string } }) => {
                           <p className="truncate text-[13.5px] font-semibold text-ink transition-colors group-hover:text-brand-deep">
                             {folder.title}
                           </p>
+                          {depth > 0 && parent ? (
+                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground/80">
+                              ↳ in {parent.title || 'Untitled'}
+                            </p>
+                          ) : null}
                           <p className="mt-1 text-[11.5px] text-muted-foreground">
                             {`${folderNoteCount} note${
                               folderNoteCount === 1 ? '' : 's'
                             } · ${folderUploadCount} upload${
                               folderUploadCount === 1 ? '' : 's'
+                            }${
+                              descendantCount
+                                ? ` · ${descendantCount} subfolder${
+                                    descendantCount === 1 ? '' : 's'
+                                  }`
+                                : ''
                             }`}
                           </p>
                         </div>

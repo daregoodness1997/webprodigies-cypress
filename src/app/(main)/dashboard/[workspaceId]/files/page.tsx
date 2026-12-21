@@ -23,6 +23,11 @@ import {
 import { getWorkspaceUploads } from '@/lib/supabase/uploads';
 import { File, Folder, FolderUpload } from '@/lib/supabase/supabase.types';
 import {
+  buildFolderTree,
+  flattenFolderTree,
+  getVisibleFolders,
+} from '@/lib/folder-tree';
+import {
   formatBytes,
   getUploadKind,
   getUploadKindLabel,
@@ -60,9 +65,11 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
   const workspace = workspaceResult.data?.[0];
   if (!workspace) redirect('/dashboard');
 
-  const folders = ((foldersResult.data || []) as Folder[]).filter(
-    (folder) => !folder.inTrash
+  const folders = getVisibleFolders(
+    (foldersResult.data || []) as Folder[]
   );
+  const folderTree = flattenFolderTree(buildFolderTree(folders));
+  const folderById = new Map(folders.map((folder) => [folder.id, folder]));
   const files = ((filesResult.data || []) as File[]).filter(
     (file) => !file.inTrash
   );
@@ -133,13 +140,25 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
         </div>
       ) : (
         <div className="mt-7 space-y-4">
-          {folders.map((folder) => {
+          {folderTree.map(({ folder, depth, descendantCount }) => {
             const folderFiles = filesByFolder.get(folder.id) || [];
             const folderUploads = uploadsByFolder.get(folder.id) || [];
+            const parent = folder.parentFolderId
+              ? folderById.get(folder.parentFolderId)
+              : undefined;
             return (
               <section
                 key={folder.id}
-                className="surface-card overflow-hidden"
+                className={
+                  depth > 0
+                    ? 'surface-card overflow-hidden border-l-2 border-l-brand/25'
+                    : 'surface-card overflow-hidden'
+                }
+                style={
+                  depth > 0
+                    ? { marginLeft: Math.min(depth, 4) * 14 }
+                    : undefined
+                }
               >
                 <div className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-3.5 sm:px-5">
                   <Link
@@ -153,12 +172,20 @@ const FilesPage: React.FC<FilesPageProps> = async ({ params }) => {
                       <span className="block truncate text-[13px] font-semibold text-ink transition-colors group-hover:text-brand-deep">
                         {folder.title}
                       </span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {depth > 0 && parent
+                          ? `↳ in ${parent.title || 'Untitled'} · `
+                          : ''}
                         {folderFiles.length} file
                         {folderFiles.length === 1 ? '' : 's'}
                         {folderUploads.length
                           ? ` · ${folderUploads.length} upload${
                               folderUploads.length === 1 ? '' : 's'
+                            }`
+                          : ''}
+                        {descendantCount
+                          ? ` · ${descendantCount} subfolder${
+                              descendantCount === 1 ? '' : 's'
                             }`
                           : ''}
                       </span>

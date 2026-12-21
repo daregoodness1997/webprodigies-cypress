@@ -2,9 +2,13 @@ export const dynamic = 'force-dynamic';
 
 import React from 'react';
 import FolderOverview from '@/components/folder-overview/folder-overview';
-import { getFiles, getFolderDetails } from '@/lib/supabase/queries';
+import {
+  getFiles,
+  getFolderDetails,
+  getFolders,
+} from '@/lib/supabase/queries';
 import { getFolderUploads } from '@/lib/supabase/uploads';
-import { File } from '@/lib/supabase/supabase.types';
+import { File, Folder as FolderRecord } from '@/lib/supabase/supabase.types';
 import { redirect } from 'next/navigation';
 
 const Folder = async ({
@@ -20,13 +24,17 @@ const Folder = async ({
     redirect(`/dashboard/${folder.workspaceId}/${folder.id}`);
   }
 
-  const [filesResult, uploadsResult] = await Promise.all([
+  const [filesResult, uploadsResult, foldersResult] = await Promise.all([
     getFiles(params.folderId),
     getFolderUploads(params.folderId),
+    getFolders(params.workspaceId),
   ]);
 
   const files = ((filesResult.data || []) as File[]).filter(
     (file) => !file.inTrash
+  );
+  const folders = ((foldersResult.data || []) as FolderRecord[]).filter(
+    (entry) => !entry.inTrash
   );
 
   return (
@@ -34,6 +42,7 @@ const Folder = async ({
       <FolderOverview
         workspaceId={params.workspaceId}
         folder={folder}
+        folders={folders}
         initialFiles={files}
         initialUploads={uploadsResult.data || []}
       />

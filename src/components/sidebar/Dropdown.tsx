@@ -10,11 +10,17 @@ import {
 } from '../ui/accordion';
 import clsx from 'clsx';
 import EmojiPicker from '../global/emoji-picker';
-import { createFile, updateFile, updateFolder } from '@/lib/supabase/queries';
+import {
+  createFile,
+  setFolderTrash,
+  updateFile,
+  updateFolder,
+} from '@/lib/supabase/queries';
 import { useToast } from '../ui/use-toast';
 import TooltipComponent from '../global/tooltip-component';
-import { PlusIcon, Trash } from 'lucide-react';
+import { FolderPlus, PlusIcon, Trash } from 'lucide-react';
 import { File } from '@/lib/supabase/supabase.types';
+import { getFolderDescendantIds } from '@/lib/folder-tree';
 import { v4 } from 'uuid';
 import { useSupabaseUser } from '@/lib/providers/supabase-user-provider';
 import ConfirmDialog from '../ui/confirm-dialog';
@@ -33,6 +39,9 @@ interface DropdownProps {
   children?: React.ReactNode;
   disabled?: boolean;
   onRequestOpenFolder?: (folderId: string) => void;
+  onRequestCreateSubfolder?: (folderId: string) => void;
+  nestedContent?: React.ReactNode;
+  hasChildFolders?: boolean;
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
@@ -43,6 +52,9 @@ const Dropdown: React.FC<DropdownProps> = ({
   children,
   disabled,
   onRequestOpenFolder,
+  onRequestCreateSubfolder,
+  nestedContent,
+  hasChildFolders = false,
   ...props
 }) => {
   const supabase = createClientComponentClient();
@@ -91,11 +103,9 @@ const Dropdown: React.FC<DropdownProps> = ({
       router.push(`/dashboard/${workspaceId}/${accordionId}`);
     }
     if (type === 'file') {
-      router.push(
-        `/dashboard/${workspaceId}/${folderId}/${
-          accordionId.split('folder')[1]
-        }`
-      );
+      const [targetFolderId, targetFileId] = accordionId.split('folder');
+      if (!targetFolderId || !targetFileId) return;
+      router.push(`/dashboard/${workspaceId}/${targetFolderId}/${targetFileId}`);
     }
   };
 
@@ -177,14 +187,14 @@ const Dropdown: React.FC<DropdownProps> = ({
     }
   };
   const fileTitleChange = (e: any) => {
-    if (!workspaceId || !folderId) return;
+    if (!workspaceId) return;
     const fid = id.split('folder');
-    if (fid.length === 2 && fid[1]) {
+    if (fid.length === 2 && fid[0] && fid[1]) {
       dispatch({
         type: 'UPDATE_FILE',
         payload: {
           file: { title: e.target.value },
-          folderId,
+          folderId: fid[0],
           workspaceId,
           fileId: fid[1],
         },
@@ -199,26 +209,34 @@ const Dropdown: React.FC<DropdownProps> = ({
     const deletedBy = `Deleted by ${user?.email || 'you'}`;
     if (listType === 'folder') {
       const targetFolderId = pathId[0];
-      dispatch({
-        type: 'UPDATE_FOLDER',
-        payload: {
-          folder: { inTrash: deletedBy },
-          folderId: targetFolderId,
-          workspaceId,
-        },
-      });
-      const { error } = await updateFolder(
-        { inTrash: deletedBy },
-        targetFolderId
-      );
-      if (error) {
+      const workspaceFolders =
+        state.workspaces.find((workspace) => workspace.id === workspaceId)
+          ?.folders || [];
+      const affectedIds = [
+        targetFolderId,
+        ...getFolderDescendantIds(targetFolderId, workspaceFolders),
+      ];
+      affectedIds.forEach((affectedId) => {
         dispatch({
           type: 'UPDATE_FOLDER',
           payload: {
-            folder: { inTrash: null },
-            folderId: targetFolderId,
+            folder: { inTrash: deletedBy },
+            folderId: affectedId,
             workspaceId,
           },
+        });
+      });
+      const { error } = await setFolderTrash(targetFolderId, deletedBy);
+      if (error) {
+        affectedIds.forEach((affectedId) => {
+          dispatch({
+            type: 'UPDATE_FOLDER',
+            payload: {
+              folder: { inTrash: null },
+              folderId: affectedId,
+              workspaceId,
+            },
+          });
         });
         toast({
           title: 'Error',
@@ -229,7 +247,10 @@ const Dropdown: React.FC<DropdownProps> = ({
       }
       toast({
         title: 'Moved to Trash',
-        description: 'You can restore this folder from Trash later.',
+        description:
+          affectedIds.length > 1
+            ? 'This folder and its subfolders were moved to Trash. You can restore them later.'
+            : 'You can restore this folder from Trash later.',
       });
       return;
     }
@@ -396,6 +417,24 @@ const Dropdown: React.FC<DropdownProps> = ({
             />
           </div>
           <div className={hoverStyles}>
+            {listType === 'folder' && !isEditing && onRequestCreateSubfolder && (
+              <TooltipComponent message="New subfolder">
+                <button
+                  type="button"
+                  aria-label={`Create a subfolder in ${
+                    folderTitle || 'folder'
+                  }`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onRequestCreateSubfolder(id);
+                  }}
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-ink/5 hover:text-ink"
+                >
+                  <FolderPlus size={14} />
+                </button>
+              </TooltipComponent>
+            )}
             <TooltipComponent
               message={isFolder ? 'Move folder to Trash' : 'Move file to Trash'}
             >
@@ -439,6 +478,7 @@ const Dropdown: React.FC<DropdownProps> = ({
       </AccordionTrigger>
       {isFolder && (
         <AccordionContent className="pb-1 pt-0">
+          {nestedContent}
           {isFolderFilesLoading ? (
             <FolderFilesSkeleton />
           ) : folderFiles.length > 0 ? (
@@ -454,12 +494,12 @@ const Dropdown: React.FC<DropdownProps> = ({
                 />
               );
             })
-          ) : (
+          ) : !hasChildFolders ? (
             <p className="ml-5 rounded-lg px-1.5 py-1 text-[11.5px] leading-snug text-muted-foreground/70">
               No {folderTypeDef.entryNounPlural} yet. Hover this folder and
               press + to add one.
             </p>
-          )}
+          ) : null}
         </AccordionContent>
       )}
     </AccordionItem>
@@ -474,7 +514,7 @@ const Dropdown: React.FC<DropdownProps> = ({
       }
       description={
         isFolder
-          ? 'This folder and the files inside it will be moved to Trash. You can restore them later.'
+          ? 'This folder, its subfolders and the files inside them will be moved to Trash. You can restore them later.'
           : 'This file will be moved to Trash. You can restore it later.'
       }
       confirmLabel="Move to Trash"

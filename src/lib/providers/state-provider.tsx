@@ -12,6 +12,7 @@ import React, {
 import { File, Folder, workspace } from '../supabase/supabase.types';
 import { usePathname } from 'next/navigation';
 import { getFiles } from '../supabase/queries';
+import { getFolderDescendantIds } from '../folder-tree';
 
 export type appFoldersType = Folder & { files: File[] | [] };
 export type appWorkspacesType = workspace & {
@@ -167,10 +168,17 @@ const appReducer = (
         ...state,
         workspaces: state.workspaces.map((workspace) => {
           if (workspace.id === action.payload.workspaceId) {
+            const removedIds = new Set([
+              action.payload.folderId,
+              ...getFolderDescendantIds(
+                action.payload.folderId,
+                workspace.folders
+              ),
+            ]);
             return {
               ...workspace,
               folders: workspace.folders.filter(
-                (folder) => folder.id !== action.payload.folderId
+                (folder) => !removedIds.has(folder.id)
               ),
             };
           }

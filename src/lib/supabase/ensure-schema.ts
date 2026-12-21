@@ -7,6 +7,9 @@ const statements = [
   `update "public"."folders"
     set "folder_type" = 'literature'
     where "folder_type" = 'general' and "title" ~* 'literature\\s*(review|view)'`,
+  `alter table "public"."folders" add column if not exists "parent_folder_id" uuid references "public"."folders"("id") on delete cascade`,
+  `create index if not exists "folders_parent_folder_id_idx"
+    on "public"."folders" ("parent_folder_id")`,
   `create table if not exists "public"."folder_uploads" (
     "id" uuid primary key default gen_random_uuid() not null,
     "created_at" timestamp with time zone default now() not null,
@@ -132,7 +135,7 @@ const countExistingTables = async (client: ReturnType<typeof getRawSqlClient>) =
   return rows[0]?.n ?? 0;
 };
 
-const hasFolderTypeColumn = async (
+const hasFolderColumns = async (
   client: ReturnType<typeof getRawSqlClient>
 ) => {
   const rows = await client<{ n: number }[]>`
@@ -140,9 +143,9 @@ const hasFolderTypeColumn = async (
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'folders'
-      and column_name = 'folder_type'
+      and column_name in ('folder_type', 'parent_folder_id')
   `;
-  return (rows[0]?.n ?? 0) > 0;
+  return (rows[0]?.n ?? 0) >= 2;
 };
 
 const hasOverallGoalSupport = async (
@@ -183,7 +186,7 @@ export const ensureAppSchema = async () => {
       // cross-lambda lock contention and Postgres statement timeouts.
       if (
         (await countExistingTables(client)) === requiredTables.length &&
-        (await hasFolderTypeColumn(client)) &&
+        (await hasFolderColumns(client)) &&
         (await hasOverallGoalSupport(client))
       ) {
         return;
@@ -196,7 +199,7 @@ export const ensureAppSchema = async () => {
         await tx`set local statement_timeout = '15s'`;
         if (
           (await countExistingTables(tx as any)) === requiredTables.length &&
-          (await hasFolderTypeColumn(tx as any)) &&
+          (await hasFolderColumns(tx as any)) &&
           (await hasOverallGoalSupport(tx as any))
         ) {
           return;

@@ -17,6 +17,7 @@ import {
 import { useAppState } from '@/lib/providers/state-provider';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
+import { getFolderAncestors } from '@/lib/folder-tree';
 import {
   File as WorkspaceFile,
   Folder,
@@ -190,8 +191,21 @@ const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
       current: true,
     });
   } else if (sectionSegment) {
+    const folderAncestors = activeFolder
+      ? getFolderAncestors(activeFolder.id, mergedFolders)
+      : [];
+    folderAncestors.forEach((ancestor) => {
+      crumbs.push({
+        key: `folder-${ancestor.id}`,
+        label: ancestor.title || 'Folder',
+        href: `${workspaceHref}/${ancestor.id}`,
+        icon: emojiIcon(ancestor.iconId, '📁'),
+        current: false,
+      });
+    });
+
     crumbs.push({
-      key: 'folder',
+      key: `folder-${activeFolder?.id || sectionSegment}`,
       label: activeFolder?.title || 'Folder',
       href: activeFolder
         ? `${workspaceHref}/${activeFolder.id}`

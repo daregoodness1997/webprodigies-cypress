@@ -140,6 +140,7 @@ export interface Database {
           icon_id: string;
           id: string;
           in_trash: string | null;
+          parent_folder_id: string | null;
           title: string;
           workspace_id: string;
         };
@@ -150,6 +151,7 @@ export interface Database {
           icon_id: string;
           id?: string;
           in_trash?: string | null;
+          parent_folder_id?: string | null;
           title: string;
           workspace_id: string;
         };
@@ -160,10 +162,17 @@ export interface Database {
           icon_id?: string;
           id?: string;
           in_trash?: string | null;
+          parent_folder_id?: string | null;
           title?: string;
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'folders_parent_folder_id_folders_id_fk';
+            columns: ['parent_folder_id'];
+            referencedRelation: 'folders';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'folders_workspace_id_workspaces_id_fk';
             columns: ['workspace_id'];

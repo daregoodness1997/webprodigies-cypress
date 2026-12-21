@@ -97,6 +97,7 @@ export const folders = pgTable('folders', {
   inTrash: text('in_trash'),
   bannerUrl: text('banner_url'),
   folderType: text('folder_type').notNull().default('general'),
+  parentFolderId: uuid('parent_folder_id'),
   workspaceId: uuid('workspace_id')
     .notNull()
     .references(() => workspaces.id, { onDelete: 'cascade' }),

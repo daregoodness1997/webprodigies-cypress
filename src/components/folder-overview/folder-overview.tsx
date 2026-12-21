@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation';
 import { v4 } from 'uuid';
 import {
   ArrowRight,
+  ChevronRight,
   FileText,
+  FolderPlus,
+  FolderTree,
   Inbox,
   Loader2,
   Network,
@@ -32,7 +35,13 @@ import {
   getUntitledLabel,
 } from '@/lib/folder-types';
 import { countWords, extractTextFromData } from '@/lib/workspace-content';
+import {
+  getFolderAncestors,
+  getFolderChildren,
+  getVisibleFolders,
+} from '@/lib/folder-tree';
 import FolderTypePicker from '@/components/folders/folder-type-picker';
+import FolderCreateDialog from '@/components/folders/folder-create-dialog';
 import {
   Dialog,
   DialogContent,
@@ -45,6 +54,7 @@ import {
 interface FolderOverviewProps {
   workspaceId: string;
   folder: Folder;
+  folders: Folder[];
   initialFiles: File[];
   initialUploads: FolderUpload[];
 }
@@ -52,6 +62,7 @@ interface FolderOverviewProps {
 const FolderOverview: React.FC<FolderOverviewProps> = ({
   workspaceId,
   folder,
+  folders,
   initialFiles,
   initialUploads,
 }) => {
@@ -65,6 +76,8 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
   const [typeDialogOpen, setTypeDialogOpen] = useState(false);
   const [draftType, setDraftType] = useState<FolderType>('general');
   const [savingType, setSavingType] = useState(false);
+  const [subfolderDialogOpen, setSubfolderDialogOpen] = useState(false);
+  const [extraFolders, setExtraFolders] = useState<Folder[]>([]);
 
   useEffect(() => {
     setFiles(initialFiles);
@@ -74,14 +87,45 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
     setUploads(initialUploads);
   }, [initialUploads]);
 
-  const stateFolder = state.workspaces
-    .find((workspace) => workspace.id === workspaceId)
-    ?.folders.find((entry) => entry.id === folder.id);
+  useEffect(() => {
+    setExtraFolders([]);
+  }, [folder.id]);
+
+  const stateWorkspace = state.workspaces.find(
+    (workspace) => workspace.id === workspaceId
+  );
+  const stateFolder = stateWorkspace?.folders.find(
+    (entry) => entry.id === folder.id
+  );
 
   const title = stateFolder?.title || folder.title;
   const iconId = stateFolder?.iconId || folder.iconId;
   const folderTypeValue = stateFolder?.folderType || folder.folderType;
   const folderTypeDef = getFolderType(folderTypeValue);
+
+  const mergedFolders = useMemo(() => {
+    const byId = new Map<string, Folder>();
+    folders.forEach((entry) => byId.set(entry.id, entry));
+    extraFolders.forEach((entry) => byId.set(entry.id, entry));
+    stateWorkspace?.folders?.forEach((entry) => {
+      const base = byId.get(entry.id);
+      byId.set(entry.id, { ...(base || {}), ...entry } as Folder);
+    });
+    return Array.from(byId.values());
+  }, [folders, extraFolders, stateWorkspace]);
+
+  const visibleFolders = useMemo(
+    () => getVisibleFolders(mergedFolders),
+    [mergedFolders]
+  );
+  const ancestors = useMemo(
+    () => getFolderAncestors(folder.id, mergedFolders),
+    [folder.id, mergedFolders]
+  );
+  const childFolders = useMemo(
+    () => getFolderChildren(folder.id, visibleFolders),
+    [folder.id, visibleFolders]
+  );
 
   const openTypeDialog = () => {
     setDraftType(folderTypeDef.value);
@@ -183,9 +227,41 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
   const uploadCountLabel = `${uploads.length} upload${
     uploads.length === 1 ? '' : 's'
   }`;
+  const subfolderCountLabel = `${childFolders.length} subfolder${
+    childFolders.length === 1 ? '' : 's'
+  }`;
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-5 py-7 sm:px-8 sm:py-9">
+      <nav
+        aria-label="Folder path"
+        className="mb-4 flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground"
+      >
+        <Link
+          href={`/dashboard/${workspaceId}`}
+          className="rounded-md px-1 py-0.5 transition-colors hover:bg-ink/5 hover:text-ink"
+        >
+          Workspace
+        </Link>
+        {ancestors.map((ancestor) => (
+          <React.Fragment key={ancestor.id}>
+            <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/40" />
+            <Link
+              href={`/dashboard/${workspaceId}/${ancestor.id}`}
+              className="inline-flex max-w-[180px] items-center gap-1 rounded-md px-1 py-0.5 transition-colors hover:bg-ink/5 hover:text-ink"
+            >
+              <span>{ancestor.iconId || '📁'}</span>
+              <span className="truncate">{ancestor.title || 'Untitled'}</span>
+            </Link>
+          </React.Fragment>
+        ))}
+        <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/40" />
+        <span className="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-medium text-ink">
+          <span>{iconId || '📁'}</span>
+          <span className="truncate">{title || 'Untitled'}</span>
+        </span>
+      </nav>
+
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3.5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-2xl shadow-pill">
@@ -208,7 +284,7 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
               {title}
             </h1>
             <p className="text-[13px] text-muted-foreground">
-              {`${noteCountLabel} · ${uploadCountLabel}`}
+              {`${subfolderCountLabel} · ${noteCountLabel} · ${uploadCountLabel}`}
             </p>
           </div>
         </div>
@@ -239,6 +315,91 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
       </header>
 
       <div className="mt-7 space-y-5">
+        <section
+          className="surface-card overflow-hidden"
+          aria-labelledby="folder-subfolders-heading"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-3.5 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-foreground">
+                <FolderTree className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h2
+                  id="folder-subfolders-heading"
+                  className="text-[13.5px] font-semibold text-ink"
+                >
+                  Subfolders
+                </h2>
+                <p className="text-[11.5px] text-muted-foreground">
+                  Organize this folder into smaller sections
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden rounded-full bg-ink/[0.04] px-2 py-0.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
+                {subfolderCountLabel}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setSubfolderDialogOpen(true)}
+                className="h-8 rounded-lg px-2.5 text-[12px]"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                New subfolder
+              </Button>
+            </div>
+          </div>
+
+          {childFolders.length ? (
+            <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5">
+              {childFolders.map((child) => {
+                const childDef = getFolderType(child.folderType);
+                const nestedCount = visibleFolders.filter(
+                  (entry) => entry.parentFolderId === child.id
+                ).length;
+                return (
+                  <Link
+                    key={child.id}
+                    href={`/dashboard/${workspaceId}/${child.id}`}
+                    className="group flex items-center gap-2.5 rounded-xl border border-line/70 bg-surface px-3 py-2.5 transition-colors hover:border-line hover:bg-ink/[0.025]"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.04] text-[15px]">
+                      {child.iconId || '📁'}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-ink transition-colors group-hover:text-brand-deep">
+                        {child.title || 'Untitled'}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                        {childDef.label}
+                        {nestedCount
+                          ? ` · ${nestedCount} subfolder${
+                              nestedCount === 1 ? '' : 's'
+                            }`
+                          : ''}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-2 px-4 py-7 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-foreground">
+                <FolderTree className="h-4 w-4" />
+              </span>
+              <p className="text-[12.5px] text-muted-foreground">
+                No subfolders yet. Create one to group related notes and
+                uploads inside “{title}”.
+              </p>
+            </div>
+          )}
+        </section>
+
         <section
           className="surface-card overflow-hidden"
           aria-labelledby="folder-notes-heading"
@@ -391,6 +552,18 @@ const FolderOverview: React.FC<FolderOverviewProps> = ({
           </div>
         </section>
       </div>
+
+      <FolderCreateDialog
+        open={subfolderDialogOpen}
+        onOpenChange={setSubfolderDialogOpen}
+        workspaceId={workspaceId}
+        folders={mergedFolders}
+        defaultParentId={folder.id}
+        defaultType={getFolderType(folderTypeValue).value}
+        onCreated={(created) =>
+          setExtraFolders((previous) => [...previous, created])
+        }
+      />
 
       <Dialog open={typeDialogOpen} onOpenChange={setTypeDialogOpen}>
         <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
