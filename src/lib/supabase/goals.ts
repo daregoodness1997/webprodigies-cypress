@@ -45,6 +45,53 @@ const isDateKey = (value: unknown): value is string =>
 const cleanTitle = (value: unknown) =>
   typeof value === 'string' ? value.trim().slice(0, 300) : '';
 
+// postgres.js parses SQL date/timestamp columns into JS Date objects even
+// though the Drizzle columns are declared with `mode: 'string'`. Client
+// components expect plain strings, so normalize every row before returning.
+const toDateKeyString = (value: unknown): string => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? ''
+      : value.toISOString().slice(0, 10);
+  }
+  if (typeof value === 'string') {
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime())
+      ? ''
+      : parsed.toISOString().slice(0, 10);
+  }
+  return '';
+};
+
+const toIsoString = (value: unknown): string => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+  return typeof value === 'string' ? value : '';
+};
+
+const toNullableIsoString = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null;
+  const iso = toIsoString(value);
+  return iso || null;
+};
+
+const normalizeGoal = (row: any): Goal => ({
+  ...row,
+  createdAt: toIsoString(row.createdAt),
+  dueDate: toDateKeyString(row.dueDate),
+  completedAt: toNullableIsoString(row.completedAt),
+});
+
+const normalizeChecklistItem = (row: any): ChecklistItem => ({
+  ...row,
+  createdAt: toIsoString(row.createdAt),
+  checklistDate: toDateKeyString(row.checklistDate),
+  completedAt: toNullableIsoString(row.completedAt),
+});
+
 export const getGoals = async (workspaceId: string) => {
   if (!validate(workspaceId)) {
     return { data: [] as Goal[], error: 'Invalid workspace id' };
@@ -52,12 +99,12 @@ export const getGoals = async (workspaceId: string) => {
 
   try {
     await ensureAppSchema();
-    const rows = (await db
+    const rows = await db
       .select()
       .from(goals)
       .where(eq(goals.workspaceId, workspaceId))
-      .orderBy(asc(goals.createdAt))) as Goal[];
-    return { data: rows, error: null };
+      .orderBy(asc(goals.createdAt));
+    return { data: rows.map(normalizeGoal), error: null };
   } catch (error) {
     console.log('Could not load goals', error);
     return { data: [] as Goal[], error: 'Could not load goals' };
@@ -71,13 +118,13 @@ export const getChecklistItems = async (workspaceId: string) => {
 
   try {
     await ensureAppSchema();
-    const rows = (await db
+    const rows = await db
       .select()
       .from(checklistItems)
       .where(eq(checklistItems.workspaceId, workspaceId))
       .orderBy(asc(checklistItems.createdAt))
-      .limit(2000)) as ChecklistItem[];
-    return { data: rows, error: null };
+      .limit(2000);
+    return { data: rows.map(normalizeChecklistItem), error: null };
   } catch (error) {
     console.log('Could not load checklist items', error);
     return {
@@ -113,7 +160,10 @@ export const createGoal = async (goal: NewGoalInput) => {
         completed: false,
       })
       .returning();
-    return { data: (created[0] as Goal) || null, error: null };
+    return {
+      data: created[0] ? normalizeGoal(created[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not create goal', error);
     return { data: null, error: 'Could not create the goal' };
@@ -166,7 +216,10 @@ export const updateGoal = async (goalId: string, updates: GoalUpdateInput) => {
       .set(values)
       .where(eq(goals.id, goalId))
       .returning();
-    return { data: (updated[0] as Goal) || null, error: null };
+    return {
+      data: updated[0] ? normalizeGoal(updated[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not update goal', error);
     return { data: null, error: 'Could not update the goal' };
@@ -184,7 +237,10 @@ export const deleteGoal = async (goalId: string) => {
       .delete(goals)
       .where(eq(goals.id, goalId))
       .returning();
-    return { data: (deleted[0] as Goal) || null, error: null };
+    return {
+      data: deleted[0] ? normalizeGoal(deleted[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not delete goal', error);
     return { data: null, error: 'Could not delete the goal' };
@@ -213,7 +269,10 @@ export const createChecklistItem = async (item: NewChecklistItemInput) => {
         completed: false,
       })
       .returning();
-    return { data: (created[0] as ChecklistItem) || null, error: null };
+    return {
+      data: created[0] ? normalizeChecklistItem(created[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not create checklist item', error);
     return { data: null, error: 'Could not add the checklist item' };
@@ -255,7 +314,10 @@ export const updateChecklistItem = async (
       .set(values)
       .where(eq(checklistItems.id, itemId))
       .returning();
-    return { data: (updated[0] as ChecklistItem) || null, error: null };
+    return {
+      data: updated[0] ? normalizeChecklistItem(updated[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not update checklist item', error);
     return { data: null, error: 'Could not update the checklist item' };
@@ -273,7 +335,10 @@ export const deleteChecklistItem = async (itemId: string) => {
       .delete(checklistItems)
       .where(eq(checklistItems.id, itemId))
       .returning();
-    return { data: (deleted[0] as ChecklistItem) || null, error: null };
+    return {
+      data: deleted[0] ? normalizeChecklistItem(deleted[0]) : null,
+      error: null,
+    };
   } catch (error) {
     console.log('Could not delete checklist item', error);
     return { data: null, error: 'Could not delete the checklist item' };
