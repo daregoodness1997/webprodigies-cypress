@@ -273,9 +273,14 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   const [autoEditId, setAutoEditId] = useState<string | null>(null);
   const [pendingSelection, setPendingSelection] =
     useState<ReaderSelection | null>(null);
-  const [noteSelection, setNoteSelection] = useState<ReaderSelection | null>(
-    null
-  );
+  const [notePopover, setNotePopover] = useState<{
+    selection: ReaderSelection;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [popoverDraft, setPopoverDraft] = useState('');
+  const [popoverColor, setPopoverColor] = useState<AnnotationColor>('yellow');
+  const [savingPopover, setSavingPopover] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteColor, setNoteColor] = useState<AnnotationColor>('yellow');
   const [savingNote, setSavingNote] = useState(false);
@@ -287,6 +292,8 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   >('idle');
   const viewerRef = useRef<HTMLDivElement>(null);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverInputRef = useRef<HTMLTextAreaElement>(null);
   const annotationsRef = useRef(annotations);
   annotationsRef.current = annotations;
   const initialProgressRef = useRef<ReadingPosition | null>(initialProgress);
@@ -348,6 +355,31 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [placingNote]);
+
+  useEffect(() => {
+    if (!notePopover) return;
+    const closePopover = () => {
+      setNotePopover(null);
+      setPopoverDraft('');
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closePopover();
+    };
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(event.target as Node)
+      ) {
+        closePopover();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [notePopover]);
 
   const handleReaderReady = useCallback(() => {
     if (restoredRef.current) return;
@@ -599,9 +631,51 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   const handleSelect = useCallback(
     (selection: ReaderSelection) => {
       if (placingNote) return;
+      setNotePopover(null);
+      setPopoverDraft('');
       setPendingSelection(selection);
     },
     [placingNote]
+  );
+
+  const getPopoverPosition = useCallback(
+    (rect: ReaderSelection['rect']) => {
+      const width = 304;
+      const height = 188;
+      const margin = 8;
+      if (!rect) {
+        return {
+          left: Math.max(
+            margin,
+            window.innerWidth / 2 - width / 2
+          ),
+          top: 84,
+        };
+      }
+      const left = Math.min(
+        Math.max(margin, rect.left),
+        Math.max(margin, window.innerWidth - width - margin)
+      );
+      let top = rect.top - height - 12;
+      if (top < margin) top = rect.bottom + 12;
+      top = Math.min(top, Math.max(margin, window.innerHeight - height - margin));
+      return { left, top };
+    },
+    []
+  );
+
+  const openNotePopover = useCallback(
+    (selection: ReaderSelection, rect: ReaderSelection['rect']) => {
+      const position = getPopoverPosition(rect);
+      setPendingSelection(null);
+      setPlacingNote(false);
+      clearBrowserSelection();
+      setPopoverDraft('');
+      setPopoverColor('yellow');
+      setNotePopover({ selection, left: position.left, top: position.top });
+      window.setTimeout(() => popoverInputRef.current?.focus(), 60);
+    },
+    [getPopoverPosition]
   );
 
   const handleNoteClick = useCallback(
@@ -636,16 +710,20 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
         Math.max(0, (event.clientY - rect.top) / rect.height)
       );
       const pageNumber = Number(pageEl.dataset.pdfPage) || 1;
-      setNoteSelection({
-        page: pageNumber,
-        quote: '',
-        anchor: { point: { x, y } },
-        rect: null,
-      });
-      setPendingSelection(null);
-      setPlacingNote(false);
-      setShowPanel(true);
-      window.setTimeout(() => noteInputRef.current?.focus(), 80);
+      openNotePopover(
+        {
+          page: pageNumber,
+          quote: '',
+          anchor: { point: { x, y } },
+          rect: null,
+        },
+        {
+          left: event.clientX,
+          top: event.clientY,
+          right: event.clientX,
+          bottom: event.clientY,
+        }
+      );
       return;
     }
 
@@ -686,16 +764,20 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
       } catch {
         return;
       }
-      setNoteSelection({
-        page: null,
-        quote: '',
-        anchor: { text: { start: offset, end: offset } },
-        rect: null,
-      });
-      setPendingSelection(null);
-      setPlacingNote(false);
-      setShowPanel(true);
-      window.setTimeout(() => noteInputRef.current?.focus(), 80);
+      openNotePopover(
+        {
+          page: null,
+          quote: '',
+          anchor: { text: { start: offset, end: offset } },
+          rect: null,
+        },
+        {
+          left: event.clientX,
+          top: event.clientY,
+          right: event.clientX,
+          bottom: event.clientY,
+        }
+      );
     }
   };
 
@@ -733,32 +815,57 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   const handleStartSelectionNote = useCallback(() => {
     const selection = pendingSelection;
     if (!selection) return;
-    setNoteSelection(selection);
-    setPendingSelection(null);
-    clearBrowserSelection();
-    setShowPanel(true);
-    window.setTimeout(() => {
-      noteInputRef.current?.focus();
-    }, 60);
-  }, [pendingSelection]);
+    openNotePopover(selection, selection.rect);
+  }, [pendingSelection, openNotePopover]);
+
+  const handleSavePopoverNote = useCallback(async () => {
+    const body = popoverDraft.trim();
+    const selection = notePopover?.selection;
+    if (!body || !selection || savingPopover) return;
+    setSavingPopover(true);
+    setNotePopover(null);
+    setPopoverDraft('');
+    const saved = await persistNew({
+      id: v4(),
+      workspaceId,
+      uploadId: upload.id,
+      kind: 'note',
+      color: popoverColor,
+      page: selection.page ?? null,
+      quote: selection.quote || null,
+      body,
+      anchor: selection.anchor ?? null,
+    });
+    setSavingPopover(false);
+    if (saved) {
+      setActiveId(saved.id);
+      setAutoEditId(null);
+    }
+  }, [
+    popoverDraft,
+    popoverColor,
+    notePopover,
+    savingPopover,
+    persistNew,
+    workspaceId,
+    upload.id,
+  ]);
 
   const handleSaveNewNote = useCallback(async () => {
     const body = noteDraft.trim();
     if (!body || savingNote) return;
     setSavingNote(true);
-    const selection = noteSelection;
     setNoteDraft('');
-    setNoteSelection(null);
     const saved = await persistNew({
       id: v4(),
       workspaceId,
       uploadId: upload.id,
       kind: 'note',
       color: noteColor,
-      page: selection?.page ?? null,
-      quote: selection?.quote ?? null,
+      page: null,
+      quote: null,
       body,
-      anchor: selection?.anchor ?? null,
+      anchor: null,
     });
     setSavingNote(false);
     if (saved) {
@@ -768,7 +875,6 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   }, [
     noteDraft,
     noteColor,
-    noteSelection,
     savingNote,
     persistNew,
     workspaceId,
@@ -1107,24 +1213,6 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
                 </p>
                 <ColorDots value={noteColor} onChange={setNoteColor} size="sm" />
               </div>
-              {noteSelection && (
-                <div className="flex items-start gap-1.5 rounded-lg border border-line/80 bg-surface-muted/70 px-2.5 py-1.5">
-                  <Highlighter className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-                  <p className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
-                    <span className="block max-h-[32px] overflow-hidden break-words">
-                      {describeSelection(noteSelection)}
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    aria-label="Remove selection"
-                    onClick={() => setNoteSelection(null)}
-                    className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-ink/5 hover:text-ink"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
               <textarea
                 ref={noteInputRef}
                 value={noteDraft}
@@ -1216,6 +1304,108 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
             <StickyNote className="h-3.5 w-3.5" />
             Note
           </button>
+        </div>
+      )}
+
+      {notePopover && (
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label="Add note"
+          style={{
+            position: 'fixed',
+            left: notePopover.left,
+            top: notePopover.top,
+            width: 304,
+          }}
+          className="z-50 rounded-2xl border border-line bg-surface p-3 shadow-card"
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              <StickyNote className="h-3.5 w-3.5" />
+              Add note
+            </p>
+            <button
+              type="button"
+              aria-label="Close note popover"
+              onClick={() => {
+                setNotePopover(null);
+                setPopoverDraft('');
+              }}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {(notePopover.selection.quote ||
+            notePopover.selection.anchor.point ||
+            notePopover.selection.page) && (
+            <div className="mb-2 flex items-start gap-1.5 rounded-lg border border-line/80 bg-surface-muted/70 px-2.5 py-1.5">
+              <Highlighter className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
+              <p className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
+                <span className="block max-h-[48px] overflow-hidden break-words">
+                  {describeSelection(notePopover.selection)}
+                </span>
+              </p>
+            </div>
+          )}
+
+          <textarea
+            ref={popoverInputRef}
+            autoFocus
+            value={popoverDraft}
+            onChange={(event) => setPopoverDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setNotePopover(null);
+                setPopoverDraft('');
+                return;
+              }
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                void handleSavePopoverNote();
+              }
+            }}
+            placeholder="Write your note…"
+            rows={3}
+            className="w-full resize-none rounded-xl border border-line/80 bg-surface-muted/60 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand/50 focus:bg-surface"
+          />
+
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <ColorDots
+              value={popoverColor}
+              onChange={setPopoverColor}
+              size="sm"
+              disabled={savingPopover}
+            />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotePopover(null);
+                  setPopoverDraft('');
+                }}
+                className="inline-flex h-7 items-center rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-ink/5 hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!popoverDraft.trim() || savingPopover}
+                onClick={() => void handleSavePopoverNote()}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-ink px-2.5 text-[12px] font-medium text-canvas transition-colors hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {savingPopover ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <StickyNote className="h-3 w-3" />
+                )}
+                Save note
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
