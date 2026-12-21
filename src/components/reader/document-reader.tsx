@@ -258,6 +258,8 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
   const [showPanel, setShowPanel] = useState(true);
   const viewerRef = useRef<HTMLDivElement>(null);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
+  const annotationsRef = useRef(annotations);
+  annotationsRef.current = annotations;
 
   const kind = useMemo(
     () => getUploadKind(upload.mimeType, upload.name),
@@ -454,6 +456,10 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
       );
       const result = await updateAnnotation(annotationId, { body: nextBody });
       if (result.error || !result.data) {
+        // The annotation may have been deleted while the save was in flight.
+        if (!annotationsRef.current.some((entry) => entry.id === annotationId)) {
+          return;
+        }
         setAnnotations((prev) =>
           prev.map((entry) =>
             entry.id === annotationId ? previous : entry
@@ -485,6 +491,9 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
       );
       const result = await updateAnnotation(annotationId, { color });
       if (result.error || !result.data) {
+        if (!annotationsRef.current.some((entry) => entry.id === annotationId)) {
+          return;
+        }
         setAnnotations((prev) =>
           prev.map((entry) =>
             entry.id === annotationId ? previous : entry
@@ -515,11 +524,13 @@ const DocumentReader: React.FC<DocumentReaderProps> = ({
       if (activeId === annotationId) setActiveId(null);
       const result = await deleteAnnotation(annotationId);
       if (result.error) {
-        setAnnotations((prev) =>
-          [...prev, previous].sort((a, b) =>
-            a.createdAt.localeCompare(b.createdAt)
-          )
-        );
+        if (!annotationsRef.current.some((entry) => entry.id === annotationId)) {
+          setAnnotations((prev) =>
+            [...prev, previous].sort((a, b) =>
+              a.createdAt.localeCompare(b.createdAt)
+            )
+          );
+        }
         toast({
           title: 'Could not delete',
           description: result.error,
