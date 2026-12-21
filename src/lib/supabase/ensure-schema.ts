@@ -27,11 +27,16 @@ const statements = [
     "created_at" timestamp with time zone default now() not null,
     "workspace_id" uuid not null references "public"."workspaces"("id") on delete cascade,
     "title" text not null,
-    "period" text not null default 'daily' check ("period" in ('daily', 'weekly', 'monthly')),
-    "due_date" date not null,
+    "period" text not null default 'daily' check ("period" in ('daily', 'weekly', 'monthly', 'overall')),
+    "due_date" date,
     "completed" boolean not null default false,
     "completed_at" timestamp with time zone
   )`,
+  `alter table "public"."goals" alter column "due_date" drop not null`,
+  `alter table "public"."goals" drop constraint if exists "goals_period_check"`,
+  `alter table "public"."goals"
+    add constraint "goals_period_check"
+    check ("period" in ('daily', 'weekly', 'monthly', 'overall'))`,
   `create index if not exists "goals_workspace_id_idx"
     on "public"."goals" ("workspace_id")`,
   `create index if not exists "goals_workspace_period_idx"
@@ -140,6 +145,34 @@ const hasFolderTypeColumn = async (
   return (rows[0]?.n ?? 0) > 0;
 };
 
+const hasOverallGoalSupport = async (
+  client: ReturnType<typeof getRawSqlClient>
+) => {
+  const rows = await client<
+    { period_constraint: number; due_nullable: string | null }[]
+  >`
+    select
+      (
+        select count(*)::int
+        from pg_constraint
+        where conrelid = 'public.goals'::regclass
+          and contype = 'c'
+          and pg_get_constraintdef(oid) like '%overall%'
+      ) as period_constraint,
+      (
+        select is_nullable
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'goals'
+          and column_name = 'due_date'
+      ) as due_nullable
+  `;
+  return (
+    (rows[0]?.period_constraint ?? 0) > 0 &&
+    rows[0]?.due_nullable === 'YES'
+  );
+};
+
 export const ensureAppSchema = async () => {
   if (!schemaPromise) {
     schemaPromise = (async () => {
@@ -150,7 +183,8 @@ export const ensureAppSchema = async () => {
       // cross-lambda lock contention and Postgres statement timeouts.
       if (
         (await countExistingTables(client)) === requiredTables.length &&
-        (await hasFolderTypeColumn(client))
+        (await hasFolderTypeColumn(client)) &&
+        (await hasOverallGoalSupport(client))
       ) {
         return;
       }
@@ -162,7 +196,8 @@ export const ensureAppSchema = async () => {
         await tx`set local statement_timeout = '15s'`;
         if (
           (await countExistingTables(tx as any)) === requiredTables.length &&
-          (await hasFolderTypeColumn(tx as any))
+          (await hasFolderTypeColumn(tx as any)) &&
+          (await hasOverallGoalSupport(tx as any))
         ) {
           return;
         }

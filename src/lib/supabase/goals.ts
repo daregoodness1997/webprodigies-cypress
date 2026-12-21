@@ -12,13 +12,13 @@ export type NewGoalInput = {
   workspaceId: string;
   title: string;
   period: GoalPeriod;
-  dueDate: string;
+  dueDate: string | null;
 };
 
 export type GoalUpdateInput = {
   title?: string;
   period?: GoalPeriod;
-  dueDate?: string;
+  dueDate?: string | null;
   completed?: boolean;
 };
 
@@ -34,7 +34,7 @@ export type ChecklistItemUpdateInput = {
   completed?: boolean;
 };
 
-const periods: GoalPeriod[] = ['daily', 'weekly', 'monthly'];
+const periods: GoalPeriod[] = ['daily', 'weekly', 'monthly', 'overall'];
 const dateKeyPattern = /^\d{4}-\d{2}-\d{2}$/;
 
 const isDateKey = (value: unknown): value is string =>
@@ -81,7 +81,10 @@ const toNullableIsoString = (value: unknown): string | null => {
 const normalizeGoal = (row: any): Goal => ({
   ...row,
   createdAt: toIsoString(row.createdAt),
-  dueDate: toDateKeyString(row.dueDate),
+  dueDate:
+    row.dueDate === null || row.dueDate === undefined
+      ? null
+      : toDateKeyString(row.dueDate) || null,
   completedAt: toNullableIsoString(row.completedAt),
 });
 
@@ -143,8 +146,15 @@ export const createGoal = async (goal: NewGoalInput) => {
   if (!periods.includes(goal.period)) {
     return { data: null, error: 'Invalid goal period' };
   }
-  if (!isDateKey(goal.dueDate)) {
-    return { data: null, error: 'Invalid due date' };
+
+  let dueDate: string | null = null;
+  if (goal.dueDate !== null && goal.dueDate !== undefined && goal.dueDate !== '') {
+    if (!isDateKey(goal.dueDate)) {
+      return { data: null, error: 'Invalid due date' };
+    }
+    dueDate = goal.dueDate;
+  } else if (goal.period !== 'overall') {
+    return { data: null, error: 'Due date is required' };
   }
 
   try {
@@ -156,7 +166,7 @@ export const createGoal = async (goal: NewGoalInput) => {
         workspaceId: goal.workspaceId,
         title,
         period: goal.period,
-        dueDate: goal.dueDate,
+        dueDate,
         completed: false,
       })
       .returning();
@@ -178,7 +188,7 @@ export const updateGoal = async (goalId: string, updates: GoalUpdateInput) => {
   const values: {
     title?: string;
     period?: GoalPeriod;
-    dueDate?: string;
+    dueDate?: string | null;
     completed?: boolean;
     completedAt?: string | null;
   } = {};
@@ -195,10 +205,13 @@ export const updateGoal = async (goalId: string, updates: GoalUpdateInput) => {
     values.period = updates.period;
   }
   if (updates.dueDate !== undefined) {
-    if (!isDateKey(updates.dueDate)) {
+    if (updates.dueDate === null || updates.dueDate === '') {
+      values.dueDate = null;
+    } else if (!isDateKey(updates.dueDate)) {
       return { data: null, error: 'Invalid due date' };
+    } else {
+      values.dueDate = updates.dueDate;
     }
-    values.dueDate = updates.dueDate;
   }
   if (updates.completed !== undefined) {
     values.completed = updates.completed;

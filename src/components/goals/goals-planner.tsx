@@ -53,7 +53,7 @@ interface GoalsPlannerProps {
   setupError?: string | null;
 }
 
-const periodTabs: GoalPeriod[] = ['daily', 'weekly', 'monthly'];
+const periodTabs: GoalPeriod[] = ['daily', 'weekly', 'monthly', 'overall'];
 
 const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
   workspaceId,
@@ -95,7 +95,9 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
 
   useEffect(() => {
     if (!todayKey) return;
-    setDueDate(getDefaultDueDate(activePeriod, todayKey));
+    setDueDate(
+      activePeriod === 'overall' ? '' : getDefaultDueDate(activePeriod, todayKey)
+    );
   }, [activePeriod, todayKey]);
 
   const goalsForPeriod = useMemo(() => {
@@ -104,8 +106,9 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
       .filter((goal) => !goal.completed)
       .sort(
         (a, b) =>
-          a.dueDate.localeCompare(b.dueDate) ||
-          a.createdAt.localeCompare(b.createdAt)
+          (a.dueDate || '9999-12-31').localeCompare(
+            b.dueDate || '9999-12-31'
+          ) || a.createdAt.localeCompare(b.createdAt)
       );
     const completed = periodGoals
       .filter((goal) => goal.completed)
@@ -152,11 +155,15 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
   );
 
   const dueDateHint = useMemo(() => {
+    if (activePeriod === 'overall' && !dueDate) {
+      return 'Overall goal with no target date';
+    }
     if (!dueDate) return '';
     const formatted = formatDateKeyShort(dueDate, todayKey);
     if (activePeriod === 'daily') return `Daily goal for ${formatted}`;
     if (activePeriod === 'weekly') return `Weekly goal due ${formatted}`;
-    return `Monthly goal due ${formatted}`;
+    if (activePeriod === 'monthly') return `Monthly goal due ${formatted}`;
+    return `Overall goal target ${formatted}`;
   }, [activePeriod, dueDate, todayKey]);
 
   const addGoal = async (event: React.FormEvent) => {
@@ -165,7 +172,11 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
     if (!title || !todayKey) return;
 
     const id = v4();
-    const targetDate = dueDate || getDefaultDueDate(activePeriod, todayKey);
+    const targetDate =
+      dueDate ||
+      (activePeriod === 'overall'
+        ? null
+        : getDefaultDueDate(activePeriod, todayKey));
     const optimistic: Goal = {
       id,
       createdAt: new Date().toISOString(),
@@ -580,7 +591,7 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
                     Goals
                   </h2>
                   <p className="mt-0.5 text-[12px] text-muted-foreground">
-                    Set targets for today, this week and this month.
+                    Set daily, weekly, monthly and long-term overall goals.
                   </p>
                 </div>
               </div>
@@ -589,7 +600,7 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-ink/[0.04] p-1">
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-ink/[0.04] p-1 sm:grid-cols-4">
               {periodTabs.map((period) => {
                 const periodGoals = goals.filter(
                   (goal) => goal.period === period
@@ -646,25 +657,35 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
                 type="text"
                 value={newGoalTitle}
                 onChange={(event) => setNewGoalTitle(event.target.value)}
-                placeholder={`Add a ${activePeriod} goal…`}
+                placeholder={
+                  activePeriod === 'overall'
+                    ? 'Add an overall goal…'
+                    : `Add a ${activePeriod} goal…`
+                }
                 aria-label={`New ${activePeriod} goal`}
                 maxLength={300}
                 className="h-9 min-w-0 flex-1 rounded-xl border border-line bg-surface-muted/60 px-3 text-[13px] text-ink placeholder:text-muted-foreground/60 focus:border-ink/20 focus:bg-surface focus:outline-none"
               />
               <div className="flex items-center gap-2">
                 <label htmlFor="goal-due-date" className="sr-only">
-                  Target date
+                  {activePeriod === 'overall'
+                    ? 'Target date (optional)'
+                    : 'Target date'}
                 </label>
                 <input
                   id="goal-due-date"
                   type="date"
                   value={dueDate}
-                  onChange={(event) =>
-                    setDueDate(
-                      event.target.value ||
-                        getDefaultDueDate(activePeriod, todayKey)
-                    )
-                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value) {
+                      setDueDate(value);
+                    } else if (activePeriod === 'overall') {
+                      setDueDate('');
+                    } else {
+                      setDueDate(getDefaultDueDate(activePeriod, todayKey));
+                    }
+                  }}
                   className="h-9 w-[140px] rounded-xl border border-line bg-surface-muted/60 px-2.5 text-[12px] text-ink focus:border-ink/20 focus:bg-surface focus:outline-none"
                 />
                 <Button
@@ -711,7 +732,9 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
                     <div className="space-y-0.5">
                       {goalsForPeriod.active.map((goal) => {
                         const isEditing = editingGoalId === goal.id;
-                        const isOverdue = goal.dueDate < todayKey;
+                        const isOverdue = Boolean(
+                          goal.dueDate && goal.dueDate < todayKey
+                        );
                         return (
                           <div
                             key={goal.id}
@@ -775,7 +798,9 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
                                 )}
                               >
                                 <CalendarDays className="h-3 w-3" />
-                                {formatDateKeyShort(goal.dueDate, todayKey)}
+                                {goal.dueDate
+                                  ? formatDateKeyShort(goal.dueDate, todayKey)
+                                  : 'No target date'}
                                 {isOverdue ? ' · overdue' : ''}
                               </span>
                             </div>
@@ -872,7 +897,9 @@ const GoalsPlanner: React.FC<GoalsPlannerProps> = ({
                               )}
                               <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                                 <CalendarDays className="h-3 w-3" />
-                                {formatDateKeyShort(goal.dueDate, todayKey)}
+                                {goal.dueDate
+                                  ? formatDateKeyShort(goal.dueDate, todayKey)
+                                  : 'No target date'}
                               </span>
                             </div>
                             <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">

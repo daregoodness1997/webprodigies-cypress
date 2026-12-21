@@ -251,7 +251,7 @@ export const goals = pgTable('goals', {
     .references(() => workspaces.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
   period: text('period').notNull().default('daily'),
-  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }),
   completed: boolean('completed').notNull().default(false),
   completedAt: timestamp('completed_at', {
     withTimezone: true,

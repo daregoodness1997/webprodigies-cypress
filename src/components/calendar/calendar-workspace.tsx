@@ -137,11 +137,12 @@ const CalendarWorkspace: React.FC<CalendarWorkspaceProps> = ({
   const openGoalsByDate = useMemo(() => {
     const map = new Map<string, Goal[]>();
     goals
-      .filter((goal) => !goal.completed)
+      .filter((goal) => !goal.completed && goal.dueDate)
       .forEach((goal) => {
-        const list = map.get(goal.dueDate) || [];
+        const dueDate = goal.dueDate as string;
+        const list = map.get(dueDate) || [];
         list.push(goal);
-        map.set(goal.dueDate, list);
+        map.set(dueDate, list);
       });
     return map;
   }, [goals]);
